@@ -1287,9 +1287,18 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const stableResume = useCallback(() => runHandlersRef.current.resume(), []);
   const composerApprovals =
     userInput === null ? (requests?.approvals ?? NO_APPROVALS) : NO_APPROVALS;
+  const voiceReady =
+    thread !== null &&
+    shell !== null &&
+    !shell.hasPendingApprovals &&
+    !shell.hasPendingUserInput &&
+    !shell.pendingSubagentRequest &&
+    !approval &&
+    !userInput;
   const composerRun = useMemo(
     () => ({
       controls: runControls,
+      voiceReady,
       userInput: approval === null ? userInput : null,
       approvals: composerApprovals,
       promptSuggestion: approval === null && userInput === null ? promptSuggestion : null,
@@ -1306,6 +1315,7 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
       stableResume,
       stableStop,
       userInput,
+      voiceReady,
     ],
   );
   const composerAccessory = useMemo(

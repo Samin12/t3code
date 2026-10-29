@@ -409,6 +409,8 @@ export const threadSendsInFlightAtom = Atom.family((_key: string) =>
 export function sendMessage(
   input: ThreadRef & {
     readonly text: string;
+    /** A sender awaiting this message's reply needs a separate turn, even if another starts first. */
+    readonly queuedMessageId?: MessageId;
     /** Uploaded attachment references, in composer order. */
     readonly attachments?: ReadonlyArray<ChatAttachment>;
     /** Records the text's context chips name, such as review comments. */
@@ -434,16 +436,17 @@ export function sendMessage(
     pick && !modelSelectionsEqual(pick, thread.projection.thread.modelSelection) ? pick : undefined;
   const running = thread.projection.runs.some((run) => BUSY_THREAD_STATUSES.has(run.status));
   // Queued, since steering a running turn with a compaction is rejected.
-  const dispatchMode = input.compactFirst
-    ? ("queue" as const)
-    : running && input.followUp !== undefined
-      ? input.followUp
-      : resolveComposerDispatchMode({
-          running,
-          alternateModifier: false,
-          activeTurnDefault: readPreferences().followUpBehavior,
-          ...(input.canSteer === undefined ? {} : { canSteer: input.canSteer }),
-        });
+  const dispatchMode =
+    input.compactFirst || input.queuedMessageId !== undefined
+      ? ("queue" as const)
+      : running && input.followUp !== undefined
+        ? input.followUp
+        : resolveComposerDispatchMode({
+            running,
+            alternateModifier: false,
+            activeTurnDefault: readPreferences().followUpBehavior,
+            ...(input.canSteer === undefined ? {} : { canSteer: input.canSteer }),
+          });
   const runtimeMode = settings.runtimeMode ?? thread.projection.thread.runtimeMode;
   const interactionMode = thread.projection.thread.interactionMode;
   const compaction = input.compactFirst
@@ -472,7 +475,7 @@ export function sendMessage(
       input: {
         threadId: input.threadId,
         message: {
-          messageId: MessageId.make(randomUUID()),
+          messageId: input.queuedMessageId ?? MessageId.make(randomUUID()),
           role: "user",
           text: restoreAttachmentOnlyBootstrapPrompt(
             input.text,

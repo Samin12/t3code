@@ -74,3 +74,11 @@ export {
   startSpeechSynthesis,
   stopSpeechSynthesis,
 } from "./environment.ts";
+
+export {
+  VoiceConversation,
+  type VoiceConversationOptions,
+  voiceConversationLabels,
+  voiceReadAloudSettings,
+} from "./conversation.ts";
+export { createNativeConversationRecorder } from "./nativeConversationRecorder.ts";

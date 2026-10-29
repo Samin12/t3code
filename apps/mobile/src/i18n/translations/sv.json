@@ -4229,6 +4229,14 @@
   "1d14864a4e15c953": "Kunde inte slutföra röstinspelningen.",
   "30ddc1e7b6b674a5": "Utkastet ändrades medan röstinmatningen pågick. Transkriptionen lades inte till.",
   "b41988d3bac56d0c": "Inget tal upptäcktes.",
+  "3071bc6959f83193": "Starta röstläge",
+  "22c8a03f2744b6db": "Avsluta röstläge",
+  "cb5233e9894ce70b": "Hoppa över svaret",
+  "00305f5d8de99b40": "Lyssnar…",
+  "50fbd8d1734a2f2a": "Transkriberar…",
+  "6a29e1b969d552b8": "Väntar på svar…",
+  "30b1cadb81e203a5": "Läser upp svaret…",
+  "201a70f2d49b8eba": "Röstläget har avslutats",
   "4250f1bc9600c13a": "Ingen fil på den sökvägen matchar en modellvariant som stöds och som inte redan är installerad.",
   "7f312331e19e4fea": "Livetranskriberingen slutade svara.",
   "2dbbedc82a1e6f3b": "Rösttranskriberingen avbröts.",
@@ -8341,5 +8349,7 @@
   "090873a9148d7a14": "Använd högst 48 tecken.",
   "e16b34af251301d1": "Ett annat tema har redan det namnet.",
   "b1735c6043d3add0": ["Ange en färg, till exempel ", ["example"], "."],
-  "3bc863e1b606f92e": "Klistra in JSON"
+  "3bc863e1b606f92e": "Klistra in JSON",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

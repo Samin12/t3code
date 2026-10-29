@@ -7,6 +7,7 @@ import type {
   DesktopPreviewRecordingInputEvent,
   DesktopPreviewTabState,
   DesktopSnapShotEvent,
+  TerminalMacEvent,
 } from "@t3tools/contracts/ipc";
 import { exposeClerkBridge } from "@clerk/electron/preload";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
@@ -115,6 +116,25 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   chooseCustomFrontend: () => ipcRenderer.invoke(IpcChannels.CHOOSE_CUSTOM_FRONTEND_CHANNEL),
   getDatabaseMigrationProgress: () =>
     ipcRenderer.invoke(IpcChannels.GET_DATABASE_MIGRATION_PROGRESS_CHANNEL),
+  terminalMac: {
+    request: (input) => ipcRenderer.invoke(IpcChannels.TERMINAL_MAC_REQUEST_CHANNEL, input),
+    subscribe: (listener) => {
+      // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- Preload has no Effect runtime; this is a renderer subscription token.
+      const id = globalThis.crypto.randomUUID();
+      const handler = (_event: Electron.IpcRendererEvent, event: TerminalMacEvent) =>
+        listener(event);
+      ipcRenderer.on(IpcChannels.TERMINAL_MAC_EVENT_CHANNEL, handler);
+      void ipcRenderer
+        .invoke(IpcChannels.TERMINAL_MAC_SUBSCRIPTION_CHANNEL, { id, active: true })
+        .catch((error: unknown) => listener({ type: "error", message: String(error) }));
+      return () => {
+        ipcRenderer.removeListener(IpcChannels.TERMINAL_MAC_EVENT_CHANNEL, handler);
+        void ipcRenderer
+          .invoke(IpcChannels.TERMINAL_MAC_SUBSCRIPTION_CHANNEL, { id, active: false })
+          .catch(() => undefined);
+      };
+    },
+  },
   getAppBranding: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_APP_BRANDING_CHANNEL);
     if (typeof result !== "object" || result === null) {

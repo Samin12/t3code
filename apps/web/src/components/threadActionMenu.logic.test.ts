@@ -44,6 +44,7 @@ describe("buildThreadActionMenuItems", () => {
       });
       const expected = reversed
         ? [
+            "handoff",
             "unpin",
             "unsettle",
             "unsnooze",
@@ -54,6 +55,7 @@ describe("buildThreadActionMenuItems", () => {
             "delete",
           ]
         : [
+            "handoff",
             "pin",
             "settle",
             "snooze",
@@ -70,6 +72,16 @@ describe("buildThreadActionMenuItems", () => {
       ).toBe(true);
     },
   );
+
+  it("offers hand off before the other thread actions", () => {
+    const handoff = {
+      id: "handoff",
+      label: "Hand off to another model…",
+    };
+    expect(buildThreadActionMenuItems(baseState)[0]).toMatchObject(handoff);
+    const sidebar = buildSidebarThreadMenuItems({ ...baseState, confirmsDelete: true });
+    expect(sidebar[0]).toMatchObject(handoff);
+  });
 
   it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
@@ -103,6 +115,7 @@ describe("buildSidebarThreadMenuItems", () => {
         ...disabled(item.children ?? []),
       ]);
     expect(disabled(items)).toEqual([
+      "handoff",
       "pin",
       "rename",
       "regenerate-title",

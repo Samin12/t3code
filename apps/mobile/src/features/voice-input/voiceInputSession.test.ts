@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { PreparedVoiceTranscription } from "@t3tools/client-runtime/voice-input";
+import {
+  createNativeConversationRecorder,
+  type PreparedVoiceTranscription,
+} from "@t3tools/client-runtime/voice-input";
 import { resetVoiceInputGlobalsForTests } from "../../../../../packages/client-runtime/src/voice-input/controller";
 import {
   acquireAudioSession,
@@ -428,6 +431,40 @@ describe("global voice input", () => {
       expect(session.getSnapshot().pendingSendOwnerKey).toBeNull();
     },
   );
+
+  it("meters even silence for hands-free turns and leaves the next draft alone", async () => {
+    vi.useFakeTimers();
+    try {
+      let sample = { durationMillis: 0, metering: -100 };
+      const { session } = createSession({ sampleRecording: () => sample });
+      const capture = createNativeConversationRecorder(session, "conversation", "Listening");
+      const owner = new AbortController();
+      const level = vi.fn();
+      const interrupted = vi.fn();
+      expect(await capture.startRecording({ signal: owner.signal, level, interrupted })).toBe(true);
+      expect(session.getSnapshot().focusedOwners.has("conversation")).toBe(true);
+      sample = { durationMillis: 80, metering: -20 };
+      vi.advanceTimersByTime(80);
+      expect(level).toHaveBeenLastCalledWith(0.1, 80);
+      sample = { durationMillis: 160, metering: -Infinity };
+      vi.advanceTimersByTime(160);
+      expect(level.mock.calls.slice(-2)).toEqual([
+        [0, 80],
+        [0, 80],
+      ]);
+      expect(await capture.finishRecording()).toBe("spoken text");
+      expect(interrupted).not.toHaveBeenCalled();
+      await session.start(
+        createVoiceInputTarget("draft", () => "typed", vi.fn(), { start: 5, end: 5 }),
+      );
+      owner.abort();
+      expect(session.getSnapshot().focusedOwners.has("conversation")).toBe(false);
+      expect(session.getSnapshot().state.phase).toBe("recording");
+      await session.controller.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("holds the screen awake and meters only while recording", async () => {
     vi.useFakeTimers();

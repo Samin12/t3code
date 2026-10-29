@@ -4224,6 +4224,14 @@
   "1d14864a4e15c953": "Não foi possível concluir a gravação de voz.",
   "30ddc1e7b6b674a5": "O rascunho mudou durante a entrada de voz. A transcrição não foi adicionada.",
   "b41988d3bac56d0c": "Nenhuma fala detectada.",
+  "3071bc6959f83193": "Iniciar modo de voz",
+  "22c8a03f2744b6db": "Encerrar modo de voz",
+  "cb5233e9894ce70b": "Pular resposta",
+  "00305f5d8de99b40": "Ouvindo…",
+  "50fbd8d1734a2f2a": "Transcrevendo…",
+  "6a29e1b969d552b8": "Aguardando resposta…",
+  "30b1cadb81e203a5": "Lendo a resposta…",
+  "201a70f2d49b8eba": "Modo de voz interrompido",
   "4250f1bc9600c13a": "Nenhum arquivo nesse caminho corresponde a uma variante de modelo compatível que ainda não esteja instalada.",
   "7f312331e19e4fea": "A transcrição ao vivo parou de responder.",
   "2dbbedc82a1e6f3b": "A transcrição de voz foi cancelada.",
@@ -8539,5 +8547,7 @@
   "090873a9148d7a14": "Use no máximo 48 caracteres.",
   "e16b34af251301d1": "Outro tema já tem este nome.",
   "b1735c6043d3add0": ["Insira uma cor, como ", ["example"], "."],
-  "3bc863e1b606f92e": "Colar JSON"
+  "3bc863e1b606f92e": "Colar JSON",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

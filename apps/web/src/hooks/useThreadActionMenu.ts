@@ -64,6 +64,7 @@ import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import { useUiStateStore } from "../uiStateStore";
+import { requestProviderHandoff } from "../providerHandoffBus";
 import { useCopyToClipboard } from "./useCopyToClipboard";
 import { type NewThreadHandler, useNewThreadHandler } from "./useHandleNewThread";
 import { useClientSettings } from "./useSettings";
@@ -303,6 +304,9 @@ export function useThreadActionMenu(input: {
           });
           return;
         }
+        case "handoff":
+          requestProviderHandoff({ threadRef });
+          return;
         case "new-thread-on-branch":
           return newThreadOnBranch(thread, handleNewThread, m);
         case "settle":

@@ -29,6 +29,7 @@ import {
   isUsageLimitsCommand,
 } from "@t3tools/shared/usageLimits";
 import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
+import { voiceConversationLabels } from "@t3tools/client-runtime/voice-input";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { StackActions, useFocusEffect, useNavigation } from "@react-navigation/native";
 import { msg, T, useGT, useMessages } from "gt-react-native";
@@ -148,12 +149,15 @@ import { useComposerCommandMenu } from "./use-composer-command-menu";
 import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import {
+  CompactVoiceWaveform,
+  VoiceActionButton,
   ComposerDictationButton,
   ComposerDictationError,
   ComposerDictationLevelPill,
 } from "../voice-input/ComposerDictationControl";
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { rawAudioChoiceAtom } from "../voice-input/VoiceInputProvider";
+import { useVoiceConversation } from "./useVoiceConversation";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { attachVoiceRecording } from "../voice-input/rawAudio";
 import { hasEnvironmentVoiceCapture } from "../voice-input/voiceDestination";
@@ -634,6 +638,22 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       { onDismiss: dismiss },
     );
   };
+  const conversation = useVoiceConversation(
+    props.selectedThread,
+    !props.isDraft &&
+      !props.hidden &&
+      !props.redirectsApproval &&
+      !props.sendBlockedReason &&
+      props.connectionState === "connected" &&
+      props.canOperateThread &&
+      !operateDenied &&
+      !modelUnavailable &&
+      !composerLocked &&
+      queuedEdit === null &&
+      previewFile === null &&
+      previewVideo === null &&
+      !addingSecret,
+  );
   const isEditorLocked = composerLocked || voiceInput.freezesEditor;
   const isSubmissionLocked = composerLocked || voiceInput.blocksSubmission;
   const voicePresentation = resolveVoiceComposerPresentation(
@@ -1107,6 +1127,33 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
             paddingVertical: surfacePaddingVertical,
           }}
         >
+          {conversation.phase !== "idle" ? (
+            <View className="min-h-11 flex-row items-center gap-2 px-4">
+              {conversation.phase === "listening" ? (
+                <CompactVoiceWaveform audioLevels={voiceInput.audioLevels} />
+              ) : null}
+              <Text
+                accessibilityLiveRegion="polite"
+                className="min-w-0 flex-1 text-sm text-foreground-muted"
+                numberOfLines={1}
+              >
+                {messages(voiceConversationLabels[conversation.phase])}
+              </Text>
+              {conversation.phase === "listening" || conversation.phase === "speaking" ? (
+                <ComposerInlineControl
+                  showChevron={false}
+                  label={messages(
+                    conversation.phase === "listening"
+                      ? voiceConversationLabels.finish
+                      : voiceConversationLabels.skip,
+                  )}
+                  onPress={
+                    conversation.phase === "listening" ? conversation.finish : conversation.skip
+                  }
+                />
+              ) : null}
+            </View>
+          ) : null}
           {showsCommandMenu ? dictationError : null}
           {showAttachmentStrip ? editingAttachments : null}
           {attachmentBlockReason !== null ? (
@@ -1166,7 +1213,8 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     minWidth:
                       compactEditor.isExpanded ||
                       stripAttachments.length > 0 ||
-                      compactControl !== null
+                      compactControl !== null ||
+                      (conversation.available && !conversation.active)
                         ? 0
                         : INLINE_EDITOR_MIN_WIDTH,
                   },
@@ -1374,17 +1422,32 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                   {compactControl}
                   {modelControl}
                 </Animated.View>
-                <ComposerDictationButton
-                  size={usesLargeControls ? "large" : "regular"}
-                  state={voiceInput.state}
-                  statusLabel={voicePresentation.statusLabel}
-                  rawAudio={acceptsAudio && rawAudioEnabled === true}
-                  isAvailable={voiceInput.isAvailable}
-                  disabled={isSubmissionLocked}
-                  onStart={startVoiceInput}
-                  onStop={voiceInput.stop}
-                  onCancel={voiceInput.cancel}
-                />
+                {conversation.available ? (
+                  <VoiceActionButton
+                    size={usesLargeControls ? "large" : "regular"}
+                    accessibilityLabel={messages(
+                      conversation.active
+                        ? voiceConversationLabels.end
+                        : voiceConversationLabels.start,
+                    )}
+                    variant={conversation.active ? "secondary" : "ghost"}
+                    icon={conversation.active ? "xmark" : "waveform"}
+                    onPress={conversation.active ? conversation.end : conversation.start}
+                  />
+                ) : null}
+                {!conversation.active ? (
+                  <ComposerDictationButton
+                    size={usesLargeControls ? "large" : "regular"}
+                    state={voiceInput.state}
+                    statusLabel={voicePresentation.statusLabel}
+                    rawAudio={acceptsAudio && rawAudioEnabled === true}
+                    isAvailable={voiceInput.isAvailable}
+                    disabled={isSubmissionLocked}
+                    onStart={startVoiceInput}
+                    onStop={voiceInput.stop}
+                    onCancel={voiceInput.cancel}
+                  />
+                ) : null}
                 {showStopAction && !dictationOwnsSend ? (
                   <ComposerActionButton
                     size={usesLargeControls ? "large" : "regular"}

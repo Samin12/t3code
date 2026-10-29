@@ -4101,6 +4101,14 @@
   "1d14864a4e15c953": "无法完成录音。",
   "30ddc1e7b6b674a5": "语音输入期间草稿有改动，转写内容没有添加。",
   "b41988d3bac56d0c": "未检测到语音。",
+  "3071bc6959f83193": "开启语音模式",
+  "22c8a03f2744b6db": "结束语音模式",
+  "cb5233e9894ce70b": "跳过回复",
+  "00305f5d8de99b40": "正在聆听…",
+  "50fbd8d1734a2f2a": "正在转写…",
+  "6a29e1b969d552b8": "正在等待回复…",
+  "30b1cadb81e203a5": "正在朗读回复…",
+  "201a70f2d49b8eba": "语音模式已停止",
   "4250f1bc9600c13a": "该路径下没有文件与尚未安装的受支持模型变体匹配。",
   "7f312331e19e4fea": "实时转写已停止响应。",
   "2dbbedc82a1e6f3b": "语音转写已取消。",
@@ -7640,5 +7648,7 @@
   "090873a9148d7a14": "请使用不超过 48 个字符。",
   "e16b34af251301d1": "已有其他主题使用此名称。",
   "b1735c6043d3add0": ["请输入颜色，例如 ", ["example"], "。"],
-  "3bc863e1b606f92e": "粘贴 JSON"
+  "3bc863e1b606f92e": "粘贴 JSON",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

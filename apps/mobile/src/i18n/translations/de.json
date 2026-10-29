@@ -4257,6 +4257,14 @@
   "1d14864a4e15c953": "Die Sprachaufnahme konnte nicht abgeschlossen werden.",
   "30ddc1e7b6b674a5": "Der Entwurf hat sich während der Spracheingabe geändert. Das Transkript wurde nicht eingefügt.",
   "b41988d3bac56d0c": "Es wurde keine Sprache erkannt.",
+  "3071bc6959f83193": "Sprachmodus starten",
+  "22c8a03f2744b6db": "Sprachmodus beenden",
+  "cb5233e9894ce70b": "Antwort überspringen",
+  "00305f5d8de99b40": "Ich höre zu…",
+  "50fbd8d1734a2f2a": "Wird transkribiert…",
+  "6a29e1b969d552b8": "Warten auf Antwort…",
+  "30b1cadb81e203a5": "Antwort wird vorgelesen…",
+  "201a70f2d49b8eba": "Sprachmodus beendet",
   "4250f1bc9600c13a": "Unter diesem Pfad passt keine Datei zu einer unterstützten Modellvariante, die noch nicht installiert ist.",
   "7f312331e19e4fea": "Die Live-Transkription reagiert nicht mehr.",
   "2dbbedc82a1e6f3b": "Die Sprachtranskription wurde abgebrochen.",
@@ -8735,5 +8743,7 @@
   "090873a9148d7a14": "Verwende höchstens 48 Zeichen.",
   "e16b34af251301d1": "Ein anderes Design hat diesen Namen.",
   "b1735c6043d3add0": ["Gib eine Farbe ein, zum Beispiel ", ["example"], "."],
-  "3bc863e1b606f92e": "JSON einfügen"
+  "3bc863e1b606f92e": "JSON einfügen",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

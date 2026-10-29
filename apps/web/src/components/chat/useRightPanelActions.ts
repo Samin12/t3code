@@ -184,6 +184,14 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "files");
   };
   const addFilesSurfaceStable = useStableCallback(addFilesSurface);
+  const addMacSurfaceStable = useStableCallback(() => {
+    if (activeThreadRef && window.desktopBridge?.terminalMac)
+      useRightPanelStore.getState().open(activeThreadRef, "mac");
+  });
+  const addCrayonSurfaceStable = useStableCallback(() => {
+    if (activeThreadRef && window.desktopBridge)
+      useRightPanelStore.getState().open(activeThreadRef, "crayon");
+  });
   const addPullRequestsSurface = () => {
     if (!activeThreadRef || !pullRequestsSurfaceAvailable) return;
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
@@ -226,6 +234,14 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     closeRightPanel(activeThreadRef, activeRightPanelSurface);
   };
   const closePreviewPanelStable = useStableCallback(closePreviewPanel);
+  const toggleCrayonStable = useStableCallback(() => {
+    if (activeRightPanelSurface?.kind !== "crayon") {
+      addCrayonSurfaceStable();
+      return;
+    }
+    requestWorkspaceContentFocus(view.document);
+    closePreviewPanel();
+  });
   const togglePreviewPanel = () => {
     if (!activeThreadRef || !browserAvailable) return;
     if (previewPanelOpen) {
@@ -380,6 +396,8 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
+    addCrayonSurfaceStable,
+    addMacSurfaceStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     addSubagentsSurfaceStable,
@@ -395,6 +413,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,
     toggleRightPanelMaximizedStable,
+    toggleCrayonStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
   };

@@ -16,6 +16,11 @@ In the command palette on web and desktop, `mod+c` copies the highlighted thread
 
 Set **Settings → Chat → Send shortcut** for Enter. Shift+Enter inserts a newline. See [queueing and steering](./composer.md#send-while-the-agent-is-working).
 
+Use `mod+alt+shift+h` to hand the open thread to another model. T3 asks you to pick
+the model, leaves the current thread in place, and starts a new thread with a
+summary. Right-click a thread and choose **Hand off to another model…**, or
+search **Hand off to another model** in the command palette, for the same action.
+
 ## Hardware keyboards on iPad and Android
 
 Mobile lets you change Return behavior. The web and desktop shortcut editor and F6 navigation are unavailable here.

@@ -4190,6 +4190,14 @@
   "1d14864a4e15c953": "Could not finish voice recording.",
   "30ddc1e7b6b674a5": "The draft changed while voice input was running. The transcript was not added.",
   "b41988d3bac56d0c": "No speech was detected.",
+  "3071bc6959f83193": "Start voice mode",
+  "22c8a03f2744b6db": "End voice mode",
+  "cb5233e9894ce70b": "Skip reply",
+  "00305f5d8de99b40": "Listening…",
+  "50fbd8d1734a2f2a": "Transcribing…",
+  "6a29e1b969d552b8": "Waiting for reply…",
+  "30b1cadb81e203a5": "Speaking…",
+  "201a70f2d49b8eba": "Voice mode stopped",
   "4250f1bc9600c13a": "No file at that path matches a supported model variant that is not installed yet.",
   "7f312331e19e4fea": "Live transcription stopped responding.",
   "2dbbedc82a1e6f3b": "Voice transcription was cancelled.",
@@ -8089,5 +8097,7 @@
   "090873a9148d7a14": "Use 48 characters or fewer.",
   "e16b34af251301d1": "Another theme has this name.",
   "b1735c6043d3add0": ["Enter a color such as ", ["example"], "."],
-  "3bc863e1b606f92e": "Paste JSON"
+  "3bc863e1b606f92e": "Paste JSON",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

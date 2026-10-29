@@ -9,8 +9,10 @@ import type { MessageResolver } from "../i18n/messages";
 export type ThreadActionMenuId =
   | "find"
   | "popout"
+  | "handoff"
   | "new-thread-on-branch"
   | "turn-into-project"
+  | "filter-by-project"
   | "project-settings"
   | "pin"
   | "unpin"
@@ -159,6 +161,8 @@ export type SidebarThreadMenuState = Omit<
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
+  readonly projectFilter?: { readonly label: string; readonly isActive: boolean } | null;
+  readonly hasProject?: boolean;
 };
 
 /**
@@ -173,6 +177,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "popout",
     "new-thread-on-branch",
     "project-settings",
+    "filter-by-project",
     "mark-unread",
     "share-guest",
     "copy",
@@ -378,7 +383,7 @@ function newThreadOnBranchItem(branch: string, resolve: MessageResolver) {
   };
 }
 
-/** The sidebar row menu uses text only. Project settings and filters live in the project controls. */
+/** The sidebar row menu uses text only. */
 export function buildSidebarThreadMenuItems(
   state: SidebarThreadMenuState,
   resolve: MessageResolver = mSource,
@@ -427,6 +432,19 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const organize: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>> = [
+    ...(state.projectFilter
+      ? [
+          {
+            id: "filter-by-project" as const,
+            label: state.projectFilter.isActive
+              ? resolve(msg("Show all projects"))
+              : resolve(msg`Filter by ${{ project: state.projectFilter.label }}`),
+          },
+        ]
+      : []),
+    ...(state.hasProject
+      ? [{ id: "project-settings" as const, label: resolve(msg("Project settings")) }]
+      : []),
     ...(state.grouped !== undefined
       ? [
           {
@@ -473,7 +491,7 @@ export function buildSidebarThreadMenuItems(
       : []),
   ];
   const groupedItems = joinMenuGroups([
-    status,
+    [{ id: "handoff", label: resolve(msg("Hand off to another model…")) }, ...status],
     [
       {
         id: "rename",
@@ -563,6 +581,7 @@ export function buildThreadActionMenuItems(
           },
         ]
       : []),
+    { id: "handoff", label: resolve(msg("Hand off to another model…")), icon: "arrow-right-left" },
     ...(state.canFind
       ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
       : []),

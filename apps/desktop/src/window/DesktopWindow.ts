@@ -13,7 +13,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 import { msg } from "gt-i18n";
 
-import type { DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
+import { DESKTOP_CRAYON, type DesktopSnapShotEvent } from "@t3tools/contracts/ipc";
 import type { DatabaseMigrationProgress } from "@t3tools/contracts/server";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 
@@ -802,16 +802,18 @@ export const make = Effect.gen(function* () {
     window.webContents.on("dom-ready", () => {
       void trackHostComposition(window.webContents).catch(() => {});
     });
+    let crayonSession: Electron.Session | undefined;
     window.webContents.on("will-attach-webview", (event, webPreferences, params) => {
+      const crayon = params.partition === DESKTOP_CRAYON.partition;
       if (
         typeof params.partition !== "string" ||
-        !previewManager.isBrowserPartition(params.partition)
+        (crayon
+          ? params.src !== DESKTOP_CRAYON.src
+          : !previewManager.isBrowserPartition(params.partition))
       ) {
         event.preventDefault();
         return;
       }
-      // The guest always runs the app's own preload, whatever the element asked for.
-      webPreferences.preload = environment.previewPickPreloadPath;
       webPreferences.sandbox = true;
       webPreferences.nodeIntegration = false;
       webPreferences.nodeIntegrationInSubFrames = false;
@@ -820,6 +822,14 @@ export const make = Effect.gen(function* () {
       // Default mode keys zoom by host across the partition and resets it to app zoom on every
       // cross-document commit; isolated keeps each tab's zoom on its own frame across navigations.
       webPreferences.zoomMode = "isolated";
+      if (crayon) {
+        // Crayon shares a sign-in across threads, never the browser's agent bridge.
+        delete webPreferences.preload;
+        webPreferences.webSecurity = true;
+        crayonSession ??= Electron.session.fromPartition(DESKTOP_CRAYON.partition);
+        return;
+      }
+      webPreferences.preload = environment.previewPickPreloadPath;
       if (previewPasskeys.bridgeEnabled) {
         webPreferences.additionalArguments = [
           ...(webPreferences.additionalArguments ?? []),
@@ -957,11 +967,6 @@ export const make = Effect.gen(function* () {
       });
     };
     installContextMenu(window, window.webContents);
-    window.webContents.on("did-attach-webview", (_event, contents) => {
-      installContextMenu(window, contents, true);
-      void runPromise(previewManager.prepareWebview(contents));
-    });
-
     // Popups from every frame in this window arrive here without a caller, so only web links
     // pass. The app opens editors and other applications over IPC.
     const openWebLink = ({ url }: { readonly url: string }) => {
@@ -970,6 +975,24 @@ export const make = Effect.gen(function* () {
       }
       return { action: "deny" } as const;
     };
+    window.webContents.on("did-attach-webview", (_event, contents) => {
+      installContextMenu(window, contents, true);
+      if (crayonSession && contents.session === crayonSession) {
+        contents.setWindowOpenHandler(openWebLink);
+        contents.on("will-navigate", (event, url) => {
+          const origin = URL.parse(url)?.origin;
+          if (
+            origin === new URL(DESKTOP_CRAYON.src).origin ||
+            origin === "https://appleid.apple.com"
+          )
+            return;
+          event.preventDefault();
+          openWebLink({ url });
+        });
+        return;
+      }
+      void runPromise(previewManager.prepareWebview(contents));
+    });
     window.webContents.setWindowOpenHandler((details) => {
       if (details.url !== "about:blank" || !allowedThreadPopoutNames.delete(details.frameName)) {
         return openWebLink(details);
@@ -1133,6 +1156,23 @@ export const make = Effect.gen(function* () {
     };
     // A committed load replaces the page. A link that `will-navigate` cancels does not.
     window.webContents.on("did-navigate", closeThreadPopouts);
+    const handleCrayonShortcut = (event: Electron.Event, input: Electron.Input) => {
+      if (
+        input.type !== "keyDown" ||
+        input.key !== "ArrowRight" ||
+        !input.meta ||
+        !input.shift ||
+        input.control ||
+        input.alt ||
+        input.isComposing
+      )
+        return;
+      event.preventDefault();
+      if (input.isAutoRepeat) return;
+      // A hidden webview can retain native keyboard focus after the renderer moves DOM focus.
+      window.webContents.focus();
+      window.webContents.send(MENU_ACTION_CHANNEL, "rightPanel.toggleCrayon");
+    };
     function installWindowInputHandlers(targetWindow: Electron.BrowserWindow) {
       const altMenuTap =
         environment.platform === "darwin"
@@ -1154,6 +1194,7 @@ export const make = Effect.gen(function* () {
       targetWindow.webContents.on("before-input-event", (event, input) => {
         quitShortcutHandler(event, input);
         if (targetWindow.isDestroyed()) return;
+        if (targetWindow === window) handleCrayonShortcut(event, input);
         altMenuTap?.onKey(input);
         // The advertised exit key takes priority over a custom binding while fullscreen.
         if (
@@ -1202,7 +1243,7 @@ export const make = Effect.gen(function* () {
       return altMenuTap;
     }
     const altMenuTap = installWindowInputHandlers(window);
-    // A focused Browser page receives the keys instead of the app page.
+    // A focused webview receives the keys instead of the app page.
     window.webContents.on("did-attach-webview", (_event, contents) => {
       contents.on("before-input-event", (inputEvent, input) => {
         // Agent input reaches unfocused pages too; only a page holding keyboard focus counts.
@@ -1211,6 +1252,7 @@ export const make = Effect.gen(function* () {
         }
         quitShortcutHandler(inputEvent, input);
         if (window.isDestroyed()) return;
+        handleCrayonShortcut(inputEvent, input);
         altMenuTap?.onKey(input);
       });
       if (altMenuTap) {

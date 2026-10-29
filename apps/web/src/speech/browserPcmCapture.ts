@@ -29,6 +29,7 @@ export function createBrowserPcmCapture(
   input: {
     readonly getMicrophoneId: () => string | Promise<string>;
     readonly onLevel: (level: number) => void;
+    readonly onSamples?: (pcm: Float32Array) => void;
     readonly onError: (failure: VoiceInputFailure) => void;
   },
   prepare: (
@@ -174,6 +175,7 @@ export function createBrowserPcmCapture(
             input.onLevel(data);
             return;
           }
+          input.onSamples?.(data);
           if (feed) feed(data);
           else chunks.push(data);
         };

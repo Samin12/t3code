@@ -372,6 +372,7 @@ import {
   useThreadCheckpointSummaries,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
+import { activeDecisionsForThread } from "./chat/decisionsCard.logic";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import {
   buildComposerPromptHistoryEntries,
@@ -1379,6 +1380,16 @@ export default function ChatView(props: ChatViewProps) {
   const [chatCanvasStore] = useState(createChatCanvasStore);
 
   const latestRunSettled = isLatestRunSettled(activeLatestRun, activeRuntime);
+  const decisionsSettled = latestRunSettled && activeRuntime?.status !== "running";
+  const decisionRows = useQuietThreadVisibleTurnItems(
+    decisionsSettled ? routeThreadDetailRef : null,
+  );
+  const activeDecisions = activeDecisionsForThread({
+    items: decisionRows,
+    latestRunId: activeLatestRun?.runId ?? null,
+    settled: decisionsSettled,
+    hasOptimisticUserMessage: optimisticUserMessages.length > 0,
+  });
   const activeThreadEnvironmentId = activeThread?.environmentId;
   const activeThreadProjectId = activeThread?.projectId;
   const activeProjectRef =
@@ -2915,6 +2926,8 @@ export default function ChatView(props: ChatViewProps) {
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
+    addCrayonSurfaceStable,
+    addMacSurfaceStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
     addSubagentsSurfaceStable,
@@ -2928,6 +2941,7 @@ export default function ChatView(props: ChatViewProps) {
     onOpenToolDiffStable,
     openChangesFromThreadPanelStable,
     openFileSurfaceStable,
+    toggleCrayonStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
     toggleThreadPanelStable,
@@ -3509,14 +3523,14 @@ export default function ChatView(props: ChatViewProps) {
     },
   });
 
-  // A focused desktop browser page forwards these chords as menu actions. The page is in the
-  // main window, so they are the main chat's.
+  // The main desktop window and its focused webviews forward these chords to the main chat.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to desktop bridge menu actions that toggle or close the right panel
   useEffect(() => {
     if (embedded || backgroundThread || poppedOut) return;
     return window.desktopBridge?.onMenuAction((action) => {
       if (action === "terminal.toggle") toggleTerminalVisibilityStable();
       else if (action === "rightPanel.toggle") toggleRightPanelStable();
+      else if (action === "rightPanel.toggleCrayon") toggleCrayonStable();
       else if (action === "rightPanel.toggleMaximized") toggleRightPanelMaximizedStable();
       else if (action === "rightPanel.close") closeActiveRightPanelSurfaceStable();
       else if (action === "thread.copyReference" && !isCommandPaletteOpen()) {
@@ -3528,6 +3542,7 @@ export default function ChatView(props: ChatViewProps) {
     backgroundThread,
     poppedOut,
     toggleTerminalVisibilityStable,
+    toggleCrayonStable,
     toggleRightPanelStable,
     toggleRightPanelMaximizedStable,
     closeActiveRightPanelSurfaceStable,
@@ -4271,6 +4286,7 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
               activeThreadTitle={activeThread.title}
+              activeThreadCallName={activeThread.callName}
               activeThreadLinkOrigin={
                 activeThreadShell?.linkOrigin == null
                   ? null
@@ -4567,6 +4583,7 @@ export default function ChatView(props: ChatViewProps) {
                               <ChatComposer
                                 embedded={embedded}
                                 onPromptEdit={prepareWorktreeOnEdit}
+                                activeDecisions={activeDecisions}
                                 canOperateThread={canOperateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
@@ -5030,6 +5047,9 @@ export default function ChatView(props: ChatViewProps) {
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}
+          onAddMac={addMacSurfaceStable}
+          macAvailable={Boolean(window.desktopBridge?.terminalMac)}
+          onAddCrayon={addCrayonSurfaceStable}
           diffAvailable={diffAvailable}
           filesAvailable={activeProject !== null}
           pullRequestAvailable={pullRequestSurfaceAvailable}

@@ -19,6 +19,7 @@ const SILENT_LEVELS: ReadonlyArray<number> = Array<number>(VOICE_WAVEFORM_SAMPLE
 export type VoiceInputTarget = {
   readonly ownerKey: string;
   readonly label?: string;
+  readonly onLevel?: (rms: number, frameMillis: number) => void;
   /** Brings the draft being dictated into back on screen. */
   readonly open?: () => void;
   readonly readDraft: () => VoiceDraftSnapshot | null;
@@ -222,6 +223,10 @@ export class VoiceInputSession {
     });
   }
 
+  stop(): Promise<void> {
+    return this.controller.stop();
+  }
+
   cancel(ownerKey: string | null): void {
     if (ownerKey !== null && this.ownerKey === ownerKey) this.controller.cancel();
   }
@@ -343,6 +348,11 @@ export class VoiceInputSession {
     if (!sample) return;
 
     const level = normalizeVoiceInputDecibels(sample.metering);
+    const db = sample.metering;
+    this.target?.onLevel?.(
+      db !== undefined && Number.isFinite(db) ? 10 ** (Math.min(0, db) / 20) : 0,
+      VOICE_METERING_INTERVAL_MS,
+    );
     if (level !== 0 || this.audioLevels.some((sample) => sample !== 0)) {
       this.setAudioLevels([...this.audioLevels.slice(1), level]);
     }

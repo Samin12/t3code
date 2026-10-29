@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useClosedViewStore } from "./closedViewStore";
 import { createMemoryStorage } from "./lib/storage";
+import { reopenClosedView } from "./reopenClosedView";
 import {
   hostRightPanel,
   isPreviewFileSurface,
@@ -46,6 +47,35 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it.each(["mac", "crayon"] as const)("restores a single %s tab per panel", async (kind) => {
+    const store = useRightPanelStore.getState();
+    store.open(refA, kind);
+    store.open(refA, kind);
+    store.open(refB, kind);
+    expect(
+      selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA).surfaces,
+    ).toEqual([{ id: kind, kind }]);
+    store.closeSurface(refA, kind);
+    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refB)?.id).toBe(
+      kind,
+    );
+    await reloadRightPanelStore();
+    const closed = useClosedViewStore.getState().entries[0]!;
+    expect(closed).toMatchObject({ kind: "panel-tab", surface: { id: kind, kind } });
+    await reopenClosedView(closed, {
+      workspaceAvailable: false,
+      openPreview: () => {
+        throw new Error("Desktop panels must not open a browser.");
+      },
+    });
+    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
+      kind,
+    );
+    await reloadRightPanelStore();
+    expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, refA)?.id).toBe(
+      kind,
+    );
+  });
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);
@@ -602,6 +632,30 @@ describe("rightPanelStore", () => {
     const merged = selectThreadRightPanelState(both.byThreadKey, refA);
     expect(merged.surfaces).toEqual([{ ...hosted, detailTab: "code" }]);
     expect(merged.activeSurfaceId).toBe(hosted.id);
+  });
+
+  it("replaces a saved Heptabase tab in place and keeps it selected after the upgrade", async () => {
+    const { storage, name } = useRightPanelStore.persist.getOptions();
+    const files = { id: "files", kind: "files" };
+    const crayon = { id: "crayon", kind: "crayon" };
+    await storage!.setItem(name!, {
+      version: 17,
+      state: {
+        byThreadKey: {
+          "env-1:thread-A": {
+            isOpen: true,
+            activeSurfaceId: "heptabase",
+            surfaces: [files, { id: "heptabase", kind: "heptabase" }, crayon],
+          },
+        },
+      },
+    });
+    await useRightPanelStore.persist.rehydrate();
+    expect(selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA)).toEqual({
+      isOpen: true,
+      activeSurfaceId: "crayon",
+      surfaces: [files, crayon],
+    });
   });
 
   it("keeps side chat tabs saved before they became thread surfaces", () => {

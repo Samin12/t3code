@@ -1,4 +1,5 @@
 import { copyFile, removeStaleCopies } from "./methods/copyFile.ts";
+import * as TerminalMacIpc from "./methods/terminalMac.ts";
 import { startFileDrag } from "./methods/fileDrag.ts";
 import * as Effect from "effect/Effect";
 
@@ -112,6 +113,9 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
   yield* ipc.handle(ThreadNotificationsIpc.show);
   yield* ipc.handle(ThreadNotificationsIpc.close);
   yield* ipc.handle(ThreadNotificationsIpc.setReady);
+  yield* ipc.handle(TerminalMacIpc.request);
+  yield* ipc.handle(TerminalMacIpc.subscription);
+  yield* TerminalMacIpc.installEventForwarding();
   yield* PreviewIpc.installPreviewEventForwarding();
 
   yield* ipc.handle(AppActivationIpc.setReady);

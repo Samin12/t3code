@@ -68,7 +68,7 @@ import {
   readVoiceRecording,
   saveVoiceRecording,
 } from "~/lib/voiceRecordingStore";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import {
   addPreparingComposerImages,
   removePreparingComposerImages,
@@ -1050,6 +1050,10 @@ it("returns focus to the pop-out composer when one of its menus closes", async (
     trigger.click();
   });
   await vi.waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("true"));
+  // The trigger reports expanded before the picker moves focus to its search field.
+  await vi.waitFor(() =>
+    expect(popout.activeElement?.matches("[data-model-picker-content] input")).toBe(true),
+  );
   const PopoutKeyboardEvent = (popoutWindow as typeof window).KeyboardEvent;
   await act(async () => {
     popout.activeElement?.dispatchEvent(
@@ -1363,6 +1367,46 @@ it("pastes oversized local files as path chips in full access and keeps the limi
   await expect
     .element(page.getByRole("button", { name: "Preview /tmp/Fight Night Round 3 (USA).7z" }))
     .not.toBeInTheDocument();
+});
+
+it("toggles Crayon from the desktop without losing the other panel tabs", async () => {
+  const thread = threadWithHistory("thread-crayon", 1);
+  using _environment = installFakeEnvironment([thread]);
+  const listeners = new Set<(action: string) => void>();
+  using _bridge = stubGlobal("desktopBridge", {
+    getLocalEnvironmentEnabled: () => true,
+    getLocalEnvironmentBearerToken: async () => null,
+    getLocalEnvironmentBootstraps: () => [],
+    getWindowZoomFactor: () => 1,
+    getClientPlatform: () => "darwin",
+    getAppBranding: () => null,
+    onQuitShortcut: () => () => {},
+    onTrackpadScrollBegin: () => () => {},
+    onTrackpadScrollEnd: () => () => {},
+    onNotificationBadgeClear: () => () => {},
+    onMenuAction(listener: (action: string) => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
+  await page.viewport(1400, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  const ref = scopeThreadRef(ENVIRONMENT_ID, thread.id);
+  const toggle = () =>
+    act(() => {
+      for (const listener of listeners) listener("rightPanel.toggleCrayon");
+    });
+  const panel = () => selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, ref);
+  await act(() => useRightPanelStore.getState().open(ref, "diff"));
+  await toggle();
+  expect(panel().activeSurfaceId).toBe("crayon");
+  await toggle();
+  expect(panel().isOpen).toBe(false);
+  await toggle();
+  expect(panel().isOpen).toBe(true);
+  expect(panel().activeSurfaceId).toBe("crayon");
+  expect(panel().surfaces.map((tab) => tab.kind)).toEqual(["diff", "crayon"]);
 });
 
 it("opening the right panel keeps the chat on screen", async () => {
@@ -1886,9 +1930,18 @@ it("a tool call's start and finish reach the timeline without rendering the chat
     ],
   };
   using _environment = installFakeEnvironment([thread]);
-  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
   await expect.element(page.getByText(/Watching pull request #1/)).toBeVisible();
+  // Opening the thread resizes the composer. Let ChatView apply that inset before counting renders.
+  const overlay = app.container.querySelector("[data-chat-composer-overlay]")!;
+  await new Promise<void>((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(overlay);
+  });
   const command = (id: string, ordinal: number, status: "running" | "completed") =>
     pushThreadEvent({
       id: EventId.make(`event-${id}-${status}`),

@@ -69,6 +69,7 @@ const mocks = vi.hoisted(() => ({
   storedDraft: "" as string | null,
   renders: 0,
   onLevel: undefined as ((level: number) => void) | undefined,
+  onSamples: undefined as ((samples: Float32Array) => void) | undefined,
 }));
 
 vi.mock("../components/sidebar/mainAppLocation", () => ({
@@ -228,6 +229,7 @@ function mockPlatform(
 ) {
   mocks.platforms.push(environmentId);
   mocks.onLevel = input.onLevel;
+  mocks.onSamples = input.onSamples;
   return {
     recorder: {
       uri: `blob:${environmentId}`,
@@ -293,6 +295,7 @@ function setup(options: { readonly destination?: string | null } = {}) {
   mocks.recordingOptions = [];
   mocks.projectWords = {};
   mocks.transcripts = [];
+  mocks.onSamples = undefined;
   mocks.committed.mockClear();
   mocks.draft = "";
   mocks.appleSpeech = false;
@@ -777,6 +780,44 @@ it("does not re-render the recording editor for microphone levels", async () => 
     for (let tick = 0; tick < 5; tick++) mocks.onLevel?.(tick / 5);
   });
   expect(mocks.renders).toBe(renders);
+});
+
+it("keeps a spoken turn separate from a saved draft, even when raw audio is preferred", async () => {
+  setup({ destination: THREAD_ENV });
+  const key = "t3code:voice-raw-audio:v1";
+  localStorage.setItem(key, "true");
+  try {
+    mocks.draft = "Do not send this draft";
+    mocks.storedDraft = mocks.draft;
+    mocks.transcripts = ["Check my changes"];
+    await using _screen = await render(<Probe acceptsAudio persistent />);
+    expect(mocks.voice.rawAudio).toBe(true);
+    const owner = new AbortController();
+    const level = vi.fn();
+    const interrupted = vi.fn();
+    const finish = await act(() =>
+      mocks.voice.startVoiceTurn("voice", { signal: owner.signal, level, interrupted }),
+    );
+    expect(mocks.voice.busyElsewhere).toBe(true);
+    mocks.onSamples?.(new Float32Array(1600).fill(0.125));
+    expect(level).toHaveBeenCalledWith(0.125, 20);
+    expect(await act(() => finish!())).toEqual("Check my changes");
+    await act(() => owner.abort());
+    expect(mocks.storedDraft).toBe("Do not send this draft");
+    expect(mocks.committed).not.toHaveBeenCalled();
+    expect(interrupted).not.toHaveBeenCalled();
+    expect(mocks.voice.rawAudio).toBe(true);
+    expect(mocks.voice.busyElsewhere).toBe(false);
+    const next = new AbortController();
+    const stale = await act(() =>
+      mocks.voice.startVoiceTurn("voice", { signal: next.signal, level, interrupted }),
+    );
+    await act(() => next.abort());
+    expect(await act(() => stale!())).toBeNull();
+    expect(mocks.transcribeCalls).toEqual([THREAD_ENV]);
+  } finally {
+    localStorage.removeItem(key);
+  }
 });
 
 it("retries the saved dictation after switching to an audio model", async () => {

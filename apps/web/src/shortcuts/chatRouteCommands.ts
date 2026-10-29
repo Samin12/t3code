@@ -25,6 +25,9 @@ import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
+import { findProjectForSlug, projectSlugFromNewThreadCommand } from "../projectNewThreadCommand";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { requestProviderHandoff } from "../providerHandoffBus";
 import { isRightPanelOpen, selectActiveRightPanel, useRightPanelStore } from "../rightPanelStore";
 import { appAtomRegistry } from "../rpc/atomRegistry";
 import {
@@ -153,9 +156,16 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         claim(event);
         void scratch.startScratchThread(environmentId);
       },
+      "thread.handoff": (event) => {
+        const threadRef = readRouteThreadRef();
+        if (!threadRef) return;
+        claim(event);
+        requestProviderHandoff({ threadRef });
+      },
       "chat.new": (event) => {
-        const groups = readProjectGroups();
         const settings = getClientSettings();
+        const { newThreadsUseLibrarian } = settings;
+        const groups = readProjectGroups();
         const scopeKeys = resolveSidebarProjectScopeKeys({
           groups,
           keys: useUiStateStore.getState().sidebarProjectScopeKeys,
@@ -175,7 +185,9 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           void handleNewThread(scopedProjectRef);
           return;
         }
+        // The librarian picks the project on send, so there's no "new thread in…" picker.
         if (
+          !newThreadsUseLibrarian &&
           !shouldCreateNewThreadInCurrentProject(
             false,
             groups.filter((group) => !group.archived).length,
@@ -236,6 +248,18 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
           rightPanelOpen: isRightPanelOpen(threadRef),
           previewOpen: readPreviewOpen(),
           draftThreadRoute: readRouteTarget()?.kind === "draft",
+        };
+      },
+      resolveCommand: (command) => {
+        const slug = projectSlugFromNewThreadCommand(command);
+        if (slug === null) return undefined;
+        return (event) => {
+          const project = findProjectForSlug(readProjects(), slug);
+          if (!project) return false;
+          claim(event);
+          // A home-project shortcut (Samin's mod+shift+n for SaminOS) opens a librarian draft
+          // with that project as its fallback, while new threads use the librarian.
+          void handleNewThread(scopeProjectRef(project.environmentId, project.id));
         };
       },
       onKeyDown: (event) => {

@@ -14255,5 +14255,25 @@
     "”."
   ],
   "1d39176684bf17b3": "Det gick inte att infoga färdighetens instruktioner. Välj en fullständig, läsbar lokal färdighetsfil.",
-  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet."
+  "184a922d82984a2b": "Färdighetens instruktioner skulle göra meddelandet för långt att skicka. Korta ner utkastet eller välj en kortare färdighet.",
+  "1b3b838abab7a9c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to prepare ", ["count"], " decision card"],
+        "other": ["Tried to prepare ", ["count"], " decision cards"]
+      }
+    ]
+  ],
+  "c990c88775c700d1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Prepared ", ["count"], " decision card"],
+        "other": ["Prepared ", ["count"], " decision cards"]
+      }
+    ]
+  ]
 }

@@ -14169,5 +14169,25 @@
     "”."
   ],
   "1d39176684bf17b3": "Couldn't insert skill instructions. Choose a complete, readable local skill file.",
-  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill."
+  "184a922d82984a2b": "These skill instructions would make the message too long to send. Shorten the draft or choose a shorter skill.",
+  "1b3b838abab7a9c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to prepare ", ["count"], " decision card"],
+        "other": ["Tried to prepare ", ["count"], " decision cards"]
+      }
+    ]
+  ],
+  "c990c88775c700d1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Prepared ", ["count"], " decision card"],
+        "other": ["Prepared ", ["count"], " decision cards"]
+      }
+    ]
+  ]
 }

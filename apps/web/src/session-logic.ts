@@ -25,6 +25,7 @@ import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-de
 import type { McpAppReference } from "@t3tools/shared/mcpApp";
 import {
   homeWidgetIdFromToolItem,
+  decisionsFromToolItem,
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
@@ -763,6 +764,9 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
       });
       continue;
     }
+
+    if (item.type === "dynamic_tool" && item.status === "completed" && decisionsFromToolItem(item))
+      continue;
 
     const htmlRender =
       item.type === "dynamic_tool" && item.status === "completed"

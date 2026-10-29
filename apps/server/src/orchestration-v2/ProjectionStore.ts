@@ -1,3 +1,4 @@
+import { makeThreadCallNames } from "./ThreadCallNames.ts";
 import type { ProjectThreadAwarenessV2Input } from "@t3tools/shared/agentAwareness";
 import {
   isIntermediateCheckpointBaseline,
@@ -2630,6 +2631,7 @@ function shellFromState(input: {
     id: input.state.thread.id,
     projectId: input.state.thread.projectId,
     title: input.state.thread.title,
+    ...(input.state.thread.callName === undefined ? {} : { callName: input.state.thread.callName }),
     providerInstanceId: input.state.thread.providerInstanceId,
     modelSelection: input.state.thread.modelSelection,
     runtimeMode: input.state.thread.runtimeMode,
@@ -2728,7 +2730,7 @@ function shellFromState(input: {
 // in migration 095, where a tool name counts anywhere after the first toolName. Searching from
 // that first one once avoids rescanning the payload for every nested toolName.
 const INLINE_WORK_OUTPUT = new RegExp(
-  `htmlRender|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage`,
+  `htmlRender|end.turn|${MCP_APP_OUTPUT_KEY}|"viewedImagePath"|sentMessage`,
   "i",
 );
 const TOOL_NAME_PREFIX = /"toolName":"/i;
@@ -2750,6 +2752,17 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const digests = yield* Digest.Digest;
+    const callNames = makeThreadCallNames(sql);
+    const backfillCallNames = callNames
+      .backfill()
+      .pipe(
+        Effect.catch((cause) =>
+          Effect.logWarning("Unable to backfill thread call names", { cause }),
+        ),
+      );
+    // Finish the legacy backfill before serving reads. Starting it on the first read can
+    // deadlock when another fiber holds the writer transaction for a concurrent reader.
+    yield* backfillCallNames;
 
     // SQLite uses the partial conversation index of migration 082 only for this exact predicate.
     const CONVERSATION_INDEX_EXCLUDED_TYPES = sql.literal(
@@ -3036,7 +3049,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             case "thread.model-selection-updated":
             case "thread.provider-switched":
             case "thread.guest-share-updated": {
-              const payloadJson = yield* encodeThreadPayload(event.payload);
+              const callName = yield* callNames.assign(event.payload.id);
+              const payloadJson = yield* encodeThreadPayload({ ...event.payload, callName });
               const payload = parseEncodedPayload(payloadJson);
               const settledAt = nullableStringField(payload, "settledAt");
               if (
@@ -8951,6 +8965,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       WHERE item.thread_id = ${threadId}
         AND item.type = 'dynamic_tool'
         AND (item.payload_json LIKE '%htmlRender%'
+          OR item.payload_json LIKE '%end_turn%'
           OR item.payload_json LIKE ${`%${MCP_APP_OUTPUT_KEY}%`}
           OR item.payload_json LIKE '%preview_recording_stop%')
         AND ${runOrdinalBetween("item.run_id", from, through)}
@@ -13142,7 +13157,12 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       getThreadShell: readOnReader(getThreadShell),
       hasProviderThread: readOnReader(hasProviderThread),
       findGuestShareThreadId: readOnReader(findGuestShareThreadId),
-      getThread: readOnReader(getThread),
+      getThread: Effect.fn("ProjectionStore.getNamedThread")(function* (threadId) {
+        const thread = yield* getThread(threadId).pipe(NodeSqliteClient.readOnly);
+        if (thread.callName !== undefined) return thread;
+        yield* backfillCallNames;
+        return yield* getThread(threadId).pipe(NodeSqliteClient.readOnly);
+      }),
       findThread: readOnReader(findThread),
       getSettlementCandidates: readOnReader(getSettlementCandidates),
       getThreadsWithPullRequests: readOnReader(getThreadsWithPullRequests),

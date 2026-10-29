@@ -31,6 +31,12 @@ function rankTitles(query: string, threads: ReadonlyArray<ThreadSearchSubject>):
 }
 
 describe("scoreThreadSearch", () => {
+  it("finds a thread by its call name", () => {
+    expect(
+      scoreThreadSearch("mike", thread("Review launch", { callName: "Mike" }), NOW),
+    ).not.toBeNull();
+  });
+
   it("ranks whole words over prefixes over newer mid-word matches", () => {
     expect(
       rankTitles("auth", [

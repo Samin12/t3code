@@ -269,6 +269,7 @@ const clientLaunchHarness = (input: {
       issuedAt: 0,
       capabilities: new Set(["orchestration" as const]),
     }),
+
     DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer)),
   );
 
@@ -1039,4 +1040,20 @@ it.effect("a project read reports the automatic pull that Settings applies", () 
       expect(result.at(-1)?.result).toMatchObject({ id: projectId, autoPull: true });
     }),
   ),
+);
+
+it.effect(
+  "MCP librarian accepts no project outside a thread and passes the fallback and flag to intake",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+        const { projectId, call } = yield* clientLaunchHarness({
+          runtimeModeCeiling: "auto",
+          launched,
+        });
+        yield* call("t3_thread_launch", { title: "Fix", message: "Fix the app", librarian: true });
+        expect(launched[0]).toMatchObject({ projectId, librarian: true });
+      }),
+    ),
 );

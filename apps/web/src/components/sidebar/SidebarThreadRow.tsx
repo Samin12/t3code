@@ -1642,15 +1642,20 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       case "projectIcon":
         return projectFavicon;
       case "projectName":
-        return props.projectDisplayName ? (
+        return props.projectDisplayName || thread.callName ? (
           <span
             className={cn(
-              "truncate font-normal text-secondary-label text-xs",
+              "flex items-center gap-1 font-normal text-secondary-label text-xs",
               sidebarRowItemFlexClassName(token, titleStretches),
             )}
-            dir={textDirection(props.projectDisplayName)}
+            dir={props.projectDisplayName ? textDirection(props.projectDisplayName) : undefined}
           >
-            {props.projectDisplayName}
+            {props.projectDisplayName ? (
+              <span className="min-w-0 truncate">{props.projectDisplayName}</span>
+            ) : null}
+            {thread.callName ? (
+              <span className="shrink-0 opacity-75">· {thread.callName}</span>
+            ) : null}
           </span>
         ) : null;
       case "environment":

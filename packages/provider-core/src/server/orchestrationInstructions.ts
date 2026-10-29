@@ -48,6 +48,11 @@ ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
       : `\`t3_theme_set\` also arranges T3 Code's own sidebar thread rows. Asked by name to change what they show: use it`
   }, never settings.json, and T3's source only when asked to edit it. Any other sidebar is the project's: edit its files.
 - T3 tools may load late. Try the name once before you call it absent.`,
+  `### Decisions
+
+- When your reply needs the user (a decision, an approval, something only they can do, try, or check), call \`end_turn\` just before you write your reply: each ask is one short question with 2 to 4 answers as buttons (\`label\` in 1 to 4 words, \`does\` for what you'll do if they pick it). Set \`suggested\` to the one you'd pick, and add \`links\` when there's somewhere to go or look (a page, a PR, a file). They can always answer in their own words.
+- Finished, and worthwhile next steps came up: call \`end_turn\` with \`needs: "nothing"\` and up to 3 \`next\` items in the user's own voice. Otherwise skip it.
+- The card shows under your reply, so the reply needn't repeat the questions.`,
   `### Visuals and preview
 
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.

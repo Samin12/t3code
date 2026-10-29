@@ -1113,6 +1113,29 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "decisions": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Prepared ${{ count }} decision card`,
+                other: part`Prepared ${{ count }} decision cards`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to prepare ${{ count }} decision card`,
+                other: part`Tried to prepare ${{ count }} decision cards`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "html-render": {
       const count = selected.length;
       label = done

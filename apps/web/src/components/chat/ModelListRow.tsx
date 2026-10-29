@@ -10,6 +10,8 @@ import { Kbd } from "../ui/kbd";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { modelPickerModelKey } from "./modelPickerKeys";
+import { ModelPickerUsage } from "./ModelPickerUsage";
+import type { ModelPickerUsageState } from "./ModelPickerUsage.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -34,6 +36,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
   showNewBadge?: boolean;
   unavailable?: boolean;
   notice?: string | undefined;
+  /** The row's account usage. A spent account fades but stays selectable. */
+  usage?: ModelPickerUsageState | undefined;
+  showUsage?: boolean;
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
@@ -67,13 +72,15 @@ export const ModelListRow = memo(function ModelListRow(props: {
         acpRegistryIconUrl={props.acpRegistryIconUrl}
         showBadge={props.showInstanceBadge}
         badgeText={props.providerBadgeText}
-        className="h-4"
+        className={cn("h-4", props.usage?.exhausted && "opacity-50")}
         size="compact"
         iconClassName="size-4"
         indicatorBackground="var(--popover)"
       />
       <div className="min-w-0 flex-1 text-left">
-        <div className="flex min-w-0 items-center gap-2">
+        <div
+          className={cn("flex min-w-0 items-center gap-2", props.usage?.exhausted && "opacity-50")}
+        >
           <div
             className="min-w-0 truncate text-sm font-normal leading-snug"
             // Names the row in full on hover only when it is cut off.
@@ -114,6 +121,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
             {props.notice}
           </div>
         ) : null}
+        {props.showUsage && props.usage ? <ModelPickerUsage usage={props.usage} /> : null}
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">

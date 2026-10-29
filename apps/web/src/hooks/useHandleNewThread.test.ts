@@ -277,7 +277,7 @@ vi.mock("../uiStateStore", () => ({
   legacyProjectCwdPreferenceKey: () => "remote-project",
   useUiStateStore: () => [],
 }));
-vi.mock("./useSettings", () => ({ getClientSettings: () => ({}) }));
+vi.mock("./useSettings", () => ({ getClientSettings: () => ({ newThreadsUseLibrarian: true }) }));
 
 import {
   addPreparingComposerImages,
@@ -341,6 +341,18 @@ describe.each([
     expect(testState.draftStore.setDraftThreadContext).toHaveBeenCalledWith(opened?.draftId, {
       envMode: "worktree",
       startFromOrigin: false,
+    });
+  });
+
+  it("opens the draft in librarian mode when new threads use the librarian", async () => {
+    testState.reset(draft);
+    const opened = await useNewThreadHandler()({
+      environmentId: "environment-ssh",
+      projectId: "project-remote",
+    } as never);
+
+    expect(testState.draftStore.setDraftThreadContext).toHaveBeenCalledWith(opened?.draftId, {
+      librarian: true,
     });
   });
 });

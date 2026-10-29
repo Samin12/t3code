@@ -22,6 +22,15 @@ import type {
   DesktopAppActivationResponse,
 } from "./desktopAppActivation.ts";
 
+export { HeptabaseBinding, HeptabaseRequest, HeptabaseResponse } from "./heptabase.ts";
+export {
+  type TerminalMacEvent,
+  type TerminalMacFrame,
+  TerminalMacRequest,
+  TerminalMacResponse,
+  TerminalMacState,
+} from "./terminalMac.ts";
+
 export interface ContextMenuItem<T extends string = string> {
   id: T;
   label: string;
@@ -1124,6 +1133,19 @@ export interface DesktopBridge {
     readonly clerkJwtTemplate: string;
     readonly relayUrl: string;
   } | null;
+  terminalMac?: {
+    request: (
+      input: import("./terminalMac.ts").TerminalMacRequest,
+    ) => Promise<import("./terminalMac.ts").TerminalMacResponse>;
+    subscribe: (
+      listener: (event: import("./terminalMac.ts").TerminalMacEvent) => void,
+    ) => () => void;
+  };
+  heptabase?: {
+    request: (
+      input: import("./heptabase.ts").HeptabaseRequest,
+    ) => Promise<import("./heptabase.ts").HeptabaseResponse>;
+  };
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */

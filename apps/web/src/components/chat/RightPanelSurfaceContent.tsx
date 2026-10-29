@@ -50,6 +50,8 @@ const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
 const IssueDetailPanel = lazy(() => trackRequiredChunkLoad(loadIssueDetailPanel));
 const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
+const TerminalMacPanel = lazy(() => import("../terminalMac/TerminalMacPanel"));
+const HeptabasePanel = lazy(() => import("../heptabase/HeptabasePanel"));
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,
@@ -83,6 +85,8 @@ export function RightPanelSurfaceContent(props: {
   readonly threadRef: ScopedThreadRef;
   readonly environmentId: EnvironmentId;
   readonly visible: boolean;
+  /** Default name for a new Heptabase whiteboard linked to this thread. */
+  readonly threadTitle: string;
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly previewScripts: ReadonlyArray<ProjectScript> | undefined;
@@ -109,6 +113,23 @@ export function RightPanelSurfaceContent(props: {
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
+    case "mac":
+      return (
+        <Suspense fallback={null}>
+          <TerminalMacPanel visible={visible} />
+        </Suspense>
+      );
+    case "heptabase":
+      return (
+        <Suspense fallback={null}>
+          <HeptabasePanel
+            key={scopedThreadKey(threadRef)}
+            threadRef={threadRef}
+            title={props.threadTitle}
+            visible={visible}
+          />
+        </Suspense>
+      );
     case "preview":
       return (
         <Suspense fallback={null}>

@@ -89,6 +89,16 @@ describe("moveDraftToProject", () => {
     expect(appAtomRegistry.get(selectionsOn(remote.environmentId))).toEqual(selections);
   });
 
+  it("files a librarian draft in the picked project", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(currentRef, draftId, { librarian: true });
+    store.setPrompt(draftId, "Plan the next project");
+
+    expect(moveDraftToProject(draftId, added)).toBe(true);
+
+    expect(store.getDraftSession(draftId)?.librarian).toBe(false);
+  });
+
   it("applies the destination's workspace default, which a send waits for", async () => {
     const store = useComposerDraftStore.getState();
     store.setPrompt(draftId, "Plan the next project");

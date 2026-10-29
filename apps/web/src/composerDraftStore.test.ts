@@ -787,6 +787,21 @@ describe("composerDraftStore project draft thread mapping", () => {
     expect(hydrated.logicalProjectDraftThreadKeyByLogicalProjectKey[logicalKey]).toBe(draftId);
   });
 
+  it("keeps a draft's librarian flag until it is filed in a project", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId, librarian: true });
+    expect(store.getDraftSession(draftId)?.librarian).toBe(true);
+    store.setDraftThreadContext(draftId, {
+      projectRef: otherProjectRef,
+      environmentSelection: "manual",
+    });
+    expect(store.getDraftSession(draftId)?.librarian).toBe(true);
+
+    store.setProjectDraftThreadId(otherProjectRef, draftId, { threadId, librarian: false });
+
+    expect(store.getDraftSession(draftId)?.librarian).toBe(false);
+  });
+
   it("rotates a failed bootstrap thread id without losing its draft", () => {
     const store = useComposerDraftStore.getState();
     const retryThreadId = ThreadId.make("thread-retry");

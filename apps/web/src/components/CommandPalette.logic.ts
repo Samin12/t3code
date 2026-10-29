@@ -473,6 +473,7 @@ export type BuildThreadActionItemsThread = Pick<
       | "handoff"
       | "settledOverride"
       | "pinnedAt"
+      | "callName"
     >
   > & {
     updatedAt: string;
@@ -526,10 +527,11 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         kind: "action" as const,
         value: `thread:${thread.environmentId}:${thread.id}`,
         threadRef: { environmentId: thread.environmentId, threadId: thread.id },
-        searchTerms: [thread.title],
+        searchTerms: [thread.title, thread.callName ?? ""],
         threadSearch: threadSearchSubject(
           {
             ...thread,
+            title: [thread.title, thread.callName].filter(Boolean).join(" "),
             latestUserMessageAt: thread.latestUserMessageAt ?? null,
             opens: thread.opens ?? null,
           },

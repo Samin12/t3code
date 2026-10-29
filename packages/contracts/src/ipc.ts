@@ -1132,6 +1132,19 @@ export interface DesktopBridge {
     readonly clerkJwtTemplate: string;
     readonly relayUrl: string;
   } | null;
+  terminalMac?: {
+    request: (
+      input: import("./terminalMac.ts").TerminalMacRequest,
+    ) => Promise<import("./terminalMac.ts").TerminalMacResponse>;
+    subscribe: (
+      listener: (event: import("./terminalMac.ts").TerminalMacEvent) => void,
+    ) => () => void;
+  };
+  heptabase?: {
+    request: (
+      input: import("./heptabase.ts").HeptabaseRequest,
+    ) => Promise<import("./heptabase.ts").HeptabaseResponse>;
+  };
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */

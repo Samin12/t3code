@@ -115,6 +115,30 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   chooseCustomFrontend: () => ipcRenderer.invoke(IpcChannels.CHOOSE_CUSTOM_FRONTEND_CHANNEL),
   getDatabaseMigrationProgress: () =>
     ipcRenderer.invoke(IpcChannels.GET_DATABASE_MIGRATION_PROGRESS_CHANNEL),
+  terminalMac: {
+    request: (input) => ipcRenderer.invoke(IpcChannels.TERMINAL_MAC_REQUEST_CHANNEL, input),
+    subscribe: (listener) => {
+      // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- Preload has no Effect runtime; this is a renderer subscription token.
+      const id = globalThis.crypto.randomUUID();
+      const handler = (
+        _event: Electron.IpcRendererEvent,
+        event: import("@t3tools/contracts").TerminalMacEvent,
+      ) => listener(event);
+      ipcRenderer.on(IpcChannels.TERMINAL_MAC_EVENT_CHANNEL, handler);
+      void ipcRenderer
+        .invoke(IpcChannels.TERMINAL_MAC_SUBSCRIPTION_CHANNEL, { id, active: true })
+        .catch((error: unknown) => listener({ type: "error", message: String(error) }));
+      return () => {
+        ipcRenderer.removeListener(IpcChannels.TERMINAL_MAC_EVENT_CHANNEL, handler);
+        void ipcRenderer
+          .invoke(IpcChannels.TERMINAL_MAC_SUBSCRIPTION_CHANNEL, { id, active: false })
+          .catch(() => undefined);
+      };
+    },
+  },
+  heptabase: {
+    request: (input) => ipcRenderer.invoke(IpcChannels.HEPTABASE_REQUEST_CHANNEL, input),
+  },
   getAppBranding: () => {
     const result = ipcRenderer.sendSync(IpcChannels.GET_APP_BRANDING_CHANNEL);
     if (typeof result !== "object" || result === null) {

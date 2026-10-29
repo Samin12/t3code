@@ -28,3 +28,15 @@ describe("buildCodexAdditionalContext", () => {
     );
   });
 });
+
+describe("Codex orchestration context", () => {
+  it("tells agents when to call end_turn", () => {
+    const orchestration = Object.entries(buildCodexAdditionalContext({ model: "gpt-6.1-sol" }))
+      .filter(([key]) => key.startsWith("t3_code_orchestration_"))
+      .map(([, entry]) => entry.value)
+      .join("\n");
+
+    NodeAssert.ok(orchestration.includes("### Decisions"));
+    NodeAssert.ok(orchestration.includes("call `end_turn` just before you write your reply"));
+  });
+});

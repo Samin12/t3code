@@ -4,6 +4,7 @@ import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useS
 import { msg, T, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { modelPickerUsage } from "./ModelPickerUsage.logic";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "../../i18n/messages";
@@ -54,7 +55,9 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
   selected: boolean;
   hovered: boolean;
+  usageNow: number;
   disabledInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
+  handoffInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
   selectableUnavailableInstanceIds: ReadonlySet<ProviderInstanceId> | undefined;
   getDisabledInstanceTooltip: ((entry: ProviderInstanceEntry) => string) | undefined;
   messageResolver: MessageResolver;
@@ -63,15 +66,23 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
 }) {
   const isUnavailable = !isProviderInstancePickerReady(props.entry);
   const isContextDisabled = props.disabledInstanceIds?.has(props.entry.instanceId) ?? false;
+  const isHandoff = props.handoffInstanceIds?.has(props.entry.instanceId) ?? false;
   const unavailableSelectionIsReachable =
     props.selectableUnavailableInstanceIds?.has(props.entry.instanceId) ?? false;
   const isDisabled = (isUnavailable && !unavailableSelectionIsReachable) || isContextDisabled;
   const showInstanceBadge = shouldShowInstanceBadge(props.entry, props.instanceEntries);
+  const usage = modelPickerUsage(
+    props.entry.snapshot.usageLimits,
+    props.usageNow,
+    props.messageResolver,
+  );
   const tooltip = isUnavailable
     ? describeUnavailableInstance(props.entry, props.messageResolver)
     : isContextDisabled
       ? (props.getDisabledInstanceTooltip?.(props.entry) ?? props.entry.displayName)
-      : props.entry.displayName;
+      : isHandoff
+        ? `${props.entry.displayName}: starts a new thread. This chat stays here.\n${usage.detail}`
+        : `${props.entry.displayName}\n${usage.detail}`;
 
   const button = (
     <Toolbar.Button
@@ -97,7 +108,9 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
       focusableWhenDisabled={!isDisabled}
       aria-pressed={props.selected}
       type="button"
-      aria-label={isUnavailable || isContextDisabled ? tooltip : props.entry.displayName}
+      aria-label={
+        isUnavailable || isContextDisabled || isHandoff ? tooltip : props.entry.displayName
+      }
     >
       <ProviderInstanceIcon
         driverKind={props.entry.driverKind}
@@ -106,7 +119,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
         acpRegistryAgentId={props.entry.acpRegistryAgentId}
         acpRegistryIconUrl={props.entry.acpRegistryIconUrl}
         showBadge={showInstanceBadge}
-        className="size-6 z-30"
+        className={cn("size-6 z-30", usage.exhausted && "opacity-50")}
         iconClassName="size-5"
         indicatorBackground={
           props.hovered && !isDisabled
@@ -117,6 +130,15 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
         }
         {...(props.entry.accentColor ? { badgeClassName: "h-3 min-w-3 px-0.5 text-5xs" } : {})}
       />
+      {usage.exhausted ? (
+        <span
+          className={cn(
+            "absolute bottom-1 right-1 size-1.5 rounded-full",
+            usage.weeklyExhausted ? "bg-error" : "bg-warning",
+          )}
+          aria-hidden
+        />
+      ) : null}
     </Toolbar.Button>
   );
 
@@ -131,7 +153,7 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
           sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
           align="center"
         >
-          {tooltip}
+          <span className="whitespace-pre-line">{tooltip}</span>
         </TooltipPopup>
       </Tooltip>
     </div>
@@ -144,13 +166,22 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   onFocusSearch: () => void;
   instanceEntries: ReadonlyArray<ProviderInstanceEntry>;
   showFavorites?: boolean;
+  /** Clock for usage reset countdowns, advanced by the picker. */
+  usageNow?: number;
   disabledInstanceIds?: ReadonlySet<ProviderInstanceId>;
+  /**
+   * Ready instances outside the current thread's continuation group. Selecting
+   * one of their models starts a new thread instead of resuming this one.
+   */
+  handoffInstanceIds?: ReadonlySet<ProviderInstanceId>;
+  /** Non-ready instances whose selected unavailable model remains reachable. */
   selectableUnavailableInstanceIds?: ReadonlySet<ProviderInstanceId>;
   getDisabledInstanceTooltip?: (entry: ProviderInstanceEntry) => string;
   /** Pins an Add provider action under the scrolling provider list. */
   onAddProvider?: () => void;
 }) {
   const m = useMessages();
+  const [initialUsageNow] = useState(Date.now);
   const showFavorites = props.showFavorites ?? true;
   const [hoveredInstanceId, setHoveredInstanceId] = useState<ProviderInstanceId | null>(null);
   const sidebarContentRef = useRef<HTMLDivElement>(null);
@@ -237,7 +268,9 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               instanceEntries={props.instanceEntries}
               selected={props.selectedInstanceId === entry.instanceId}
               hovered={hoveredInstanceId === entry.instanceId}
+              usageNow={props.usageNow ?? initialUsageNow}
               disabledInstanceIds={props.disabledInstanceIds}
+              handoffInstanceIds={props.handoffInstanceIds}
               selectableUnavailableInstanceIds={props.selectableUnavailableInstanceIds}
               getDisabledInstanceTooltip={props.getDisabledInstanceTooltip}
               messageResolver={m}

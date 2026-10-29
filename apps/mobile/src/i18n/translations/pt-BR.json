@@ -14108,7 +14108,10 @@
     [
       "count",
       "plural",
-      { "one": [["count"], " em execução"], "other": [["count"], " em execução"] }
+      {
+        "one": [["count"], " em execução"],
+        "other": [["count"], " em execução"]
+      }
     ]
   ],
   "ed38905fcb789a13": ["Sua sessão em ", ["targetName"], " não pode criar códigos de pareamento."],
@@ -14123,5 +14126,25 @@
   "8b02d3cdb4d6ac64": "Inicie o T3 Code lá e reconecte para vincular sem um código de pareamento.",
   "c582e63ceef6b938": "Script de verificação (opcional)",
   "88ce790ab2ad728f": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
-  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0."
+  "b751a2090c6d9411": "Executa antes de cada execução agendada. O agente só começa se o script terminar com 0.",
+  "1b3b838abab7a9c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to prepare ", ["count"], " decision card"],
+        "other": ["Tried to prepare ", ["count"], " decision cards"]
+      }
+    ]
+  ],
+  "c990c88775c700d1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Prepared ", ["count"], " decision card"],
+        "other": ["Prepared ", ["count"], " decision cards"]
+      }
+    ]
+  ]
 }

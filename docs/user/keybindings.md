@@ -26,6 +26,11 @@ Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat �
 
 In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
 
+Use `mod+alt+shift+h` to hand the open thread to another model. T3 asks you to pick
+the model, leaves the current thread in place, and starts a new thread with a
+summary. Right-click a thread and choose **Hand off to another model…**, or
+search **Hand off to another model** in the command palette, for the same action.
+
 ## Copy pull request and thread references
 
 - `mod+shift+c`: Copies the open PR's URL (or copies a thread chip link when no PR is open).

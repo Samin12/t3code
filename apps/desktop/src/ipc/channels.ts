@@ -163,3 +163,8 @@ export const START_FILE_DRAG_CHANNEL = "desktop:start-file-drag";
 export const IS_CUSTOM_FRONTEND_CHANNEL = "desktop:is-custom-frontend";
 export const RESTORE_BUNDLED_FRONTEND_CHANNEL = "desktop:restore-bundled-frontend";
 export const CHOOSE_CUSTOM_FRONTEND_CHANNEL = "desktop:choose-custom-frontend";
+
+export const TERMINAL_MAC_REQUEST_CHANNEL = "terminal-mac:request";
+export const TERMINAL_MAC_SUBSCRIPTION_CHANNEL = "terminal-mac:subscription";
+export const TERMINAL_MAC_EVENT_CHANNEL = "terminal-mac:event";
+export const HEPTABASE_REQUEST_CHANNEL = "heptabase:request";

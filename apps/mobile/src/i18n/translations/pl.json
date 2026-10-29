@@ -4526,6 +4526,14 @@
   "1d14864a4e15c953": "Nie udało się zakończyć nagrywania głosu.",
   "30ddc1e7b6b674a5": "Szkic zmienił się podczas działania wprowadzania głosowego. Transkrypt nie został dodany.",
   "b41988d3bac56d0c": "Nie wykryto mowy.",
+  "3071bc6959f83193": "Włącz tryb głosowy",
+  "22c8a03f2744b6db": "Zakończ tryb głosowy",
+  "cb5233e9894ce70b": "Pomiń odpowiedź",
+  "00305f5d8de99b40": "Słucham…",
+  "50fbd8d1734a2f2a": "Transkrybowanie…",
+  "6a29e1b969d552b8": "Czekam na odpowiedź…",
+  "30b1cadb81e203a5": "Czytam odpowiedź…",
+  "201a70f2d49b8eba": "Tryb głosowy zatrzymany",
   "4250f1bc9600c13a": "Żaden plik pod tą ścieżką nie pasuje do obsługiwanego wariantu modelu, który nie jest jeszcze zainstalowany.",
   "7f312331e19e4fea": "Transkrypcja na żywo przestała odpowiadać.",
   "2dbbedc82a1e6f3b": "Transkrypcja głosowa została anulowana.",
@@ -9217,5 +9225,7 @@
   "090873a9148d7a14": "Użyj najwyżej 48 znaków.",
   "e16b34af251301d1": "Inny motyw ma już tę nazwę.",
   "b1735c6043d3add0": ["Wpisz kolor, na przykład ", ["example"], "."],
-  "3bc863e1b606f92e": "Wklej JSON"
+  "3bc863e1b606f92e": "Wklej JSON",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

@@ -22,6 +22,8 @@ import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.view.WindowManager
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +51,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 class HybridT3Voice : HybridT3VoiceSpec() {
   private val mainHandler = Handler(Looper.getMainLooper())
+  private var speaker: ReplySpeaker? = null
   private val speechExecutor = Executors.newSingleThreadExecutor { runnable ->
     Thread(runnable, "t3-voice-speech").apply { isDaemon = true }
   }
@@ -63,6 +66,33 @@ class HybridT3Voice : HybridT3VoiceSpec() {
   @Volatile private var askedPermission = false
 
   private fun currentActivity() = runCatching { AndroidHost.activity }.getOrNull()
+
+  override fun speak(text: String): Promise<Unit> {
+    val result = Promise<Unit>()
+    mainHandler.post {
+      speaker?.finish()
+      if (text.isBlank()) {
+        result.resolve(Unit)
+        return@post
+      }
+      val next = ReplySpeaker(mainHandler, result)
+      speaker = next
+      next.start(text.trim())
+    }
+    return result
+  }
+
+  override fun stopSpeaking() {
+    mainHandler.post {
+      speaker?.finish()
+      speaker = null
+    }
+  }
+
+  override fun dispose() {
+    stopSpeaking()
+    super.dispose()
+  }
 
   override fun microphonePermission(): String {
     val activity = currentActivity() ?: return "undetermined"
@@ -605,5 +635,79 @@ class HybridT3Voice : HybridT3VoiceSpec() {
     private val permissionSeq = AtomicInteger(0)
 
     override fun constructor() = HybridT3Voice()
+  }
+}
+
+private class ReplySpeaker(
+  private val main: Handler,
+  private var result: Promise<Unit>?,
+) : UtteranceProgressListener() {
+  private var engine: TextToSpeech? = null
+  private val initTimeout = Runnable { finish(IllegalStateException("Speech engine did not start")) }
+
+  fun start(text: String) {
+    main.postDelayed(initTimeout, 10_000)
+    try {
+      engine = TextToSpeech(AndroidHost.context.applicationContext) { status ->
+        // An engine can report failure from its constructor, before engine has been assigned.
+        main.post {
+          val tts = engine ?: return@post
+          main.removeCallbacks(initTimeout)
+          try {
+            check(status == TextToSpeech.SUCCESS) { "No system voice is available" }
+            play(tts, text)
+          } catch (error: Exception) {
+            finish(error)
+          }
+        }
+      }
+    } catch (error: Exception) {
+      finish(error)
+    }
+  }
+
+  private fun play(tts: TextToSpeech, text: String) {
+    val selected = tts.voice
+    if (selected?.isNetworkConnectionRequired != false) {
+      val language = selected?.locale?.language ?: Locale.getDefault().language
+      val offline = tts.voices?.firstOrNull {
+        !it.isNetworkConnectionRequired && it.locale.language == language
+      }
+      check(offline != null && tts.setVoice(offline) == TextToSpeech.SUCCESS) {
+        "No offline voice is available"
+      }
+    }
+    check(tts.setOnUtteranceProgressListener(this) == TextToSpeech.SUCCESS) {
+      "Could not monitor speech playback"
+    }
+    check(text.length <= TextToSpeech.getMaxSpeechInputLength()) { "Speech segment is too long" }
+    check(tts.speak(text, TextToSpeech.QUEUE_ADD, null, "reply") == TextToSpeech.SUCCESS) {
+      "Could not read this response"
+    }
+  }
+
+  fun finish(error: Throwable? = null) {
+    val pending = result ?: return
+    result = null
+    main.removeCallbacks(initTimeout)
+    runCatching { engine?.stop() }
+    runCatching { engine?.shutdown() }
+    engine = null
+    if (error == null) pending.resolve(Unit) else pending.reject(error)
+  }
+
+  override fun onStart(utteranceId: String?) = Unit
+
+  override fun onDone(utteranceId: String?) {
+    main.post { finish() }
+  }
+
+  @Deprecated("Required by UtteranceProgressListener")
+  override fun onError(utteranceId: String?) {
+    main.post { finish(IllegalStateException("Could not read this response")) }
+  }
+
+  override fun onStop(utteranceId: String?, interrupted: Boolean) {
+    main.post { finish(IllegalStateException("Speech was interrupted")) }
   }
 }

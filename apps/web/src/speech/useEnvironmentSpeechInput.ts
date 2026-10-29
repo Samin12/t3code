@@ -11,6 +11,8 @@ import {
   speechModelDownloadErrorDetail,
   type VoiceDraftSnapshot,
   VoiceTranscriptionError,
+  resolveVoiceInputState,
+  type VoiceConversationOptions,
   voiceDestinationDisconnected,
   voiceInputBlocksSubmission,
 } from "@t3tools/client-runtime/voice-input";
@@ -99,6 +101,8 @@ function probeSpeechStatus(prepared: PreparedConnection, refresh = false) {
 
 // A mic press that granted the local destination is dropped if recording cannot start this soon.
 const GRANT_RESUME_WINDOW_MS = 5_000;
+// A visible, cancellable voice session can stay in Starting through a cold local model probe.
+const CONVERSATION_GRANT_WINDOW_MS = 30_000;
 
 type DraftInput = Pick<VoiceDraftSnapshot, "text" | "selection">;
 
@@ -303,9 +307,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   const busyElsewhere = !owns && voiceInputBlocksSubmission(snapshot.state);
 
   const startRequestRef = useRef(0);
-  const grantedPressRef = useRef<{ readonly owner: string; readonly settle: () => void } | null>(
-    null,
-  );
+  const grantedPressRef = useRef<{
+    readonly owner: string;
+    readonly settle: () => void;
+    readonly voiceTurn: VoiceInputTarget | undefined;
+  } | null>(null);
   // Ends a granted press that will not start, so whoever awaits `start()` stops waiting.
   const dropGrantedPress = (owner?: string) => {
     const press = grantedPressRef.current;
@@ -615,9 +621,11 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     },
   );
 
-  const start = useStableCallback(async () => {
+  const start = useStableCallback(async (voiceTurn?: VoiceInputTarget) => {
+    if (voiceTurn?.signal?.aborted) return;
     if (session && voiceInputBlocksSubmission(session.state)) return;
-    if (!rawAudio && destination.disconnectedLabel !== undefined) {
+    const attachAudio = rawAudio && !voiceTurn;
+    if (!attachAudio && destination.disconnectedLabel !== undefined) {
       // Never another machine: that would send audio somewhere the person did not choose.
       // Shown even while disabled: a thread on that same machine disables its composer.
       const notice = toastManager.add({
@@ -639,7 +647,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     }
     if (latestRef.current.input.disabled) return;
     if (session !== destinationSession && session?.state.phase === "error") session.cancel();
-    if (rawAudio) {
+    if (attachAudio) {
       if (destinationSession) await destinationSession.start(createTarget());
       return;
     }
@@ -656,11 +664,14 @@ export function useEnvironmentSpeechInput(input: HookInput) {
         const environmentId = destination.localDefaultEnvironmentId;
         dropGrantedPress();
         await new Promise<void>((settle) => {
-          const press = { owner: latestRef.current.input.ownerKey, settle };
+          const press = { owner: latestRef.current.input.ownerKey, settle, voiceTurn };
           grantedPressRef.current = press;
-          window.setTimeout(() => {
-            if (grantedPressRef.current === press) dropGrantedPress();
-          }, GRANT_RESUME_WINDOW_MS);
+          window.setTimeout(
+            () => {
+              if (grantedPressRef.current === press) dropGrantedPress();
+            },
+            voiceTurn ? CONVERSATION_GRANT_WINDOW_MS : GRANT_RESUME_WINDOW_MS,
+          );
           chooseAudioDestination({ kind: "environment", environmentId });
         });
         return;
@@ -670,7 +681,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       return;
     }
     if (!destinationSession) return;
-    if (rawAudioChoice === null && input.acceptsAudio) {
+    if (!voiceTurn && rawAudioChoice === null && input.acceptsAudio) {
       setRawAudioChoice(false);
       toastManager.add({
         type: "info",
@@ -685,12 +696,13 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     const request = ++startRequestRef.current;
     const owner = latestRef.current.input.ownerKey;
     if (onDevice || cloudProvider) {
-      await destinationSession.start(createTarget());
+      await destinationSession.start(voiceTurn ?? createTarget());
       return;
     }
     if (!prepared) return;
     setSetup(INITIAL_SETUP);
     const stillCurrent = () =>
+      !voiceTurn?.signal?.aborted &&
       request === startRequestRef.current &&
       latestRef.current.destinationSession === destinationSession &&
       latestRef.current.input.ownerKey === owner &&
@@ -733,7 +745,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     }
 
     await destinationSession.start(
-      createTarget(),
+      voiceTurn ?? createTarget(),
       (latestStatus) => void handleStatus(latestStatus),
     );
   });
@@ -742,15 +754,16 @@ export function useEnvironmentSpeechInput(input: HookInput) {
   useEffect(() => {
     const press = grantedPressRef.current;
     if (!press) return;
-    const canResume = press.owner === input.ownerKey && !input.disabled && !rawAudio;
+    const canResume =
+      press.owner === input.ownerKey && !input.disabled && (!rawAudio || !!press.voiceTurn);
     // The status probe decides between recording and the model download, so the press waits for it.
     if (
       canResume &&
-      (!grantId || !destinationSession || !prepared || status?.prepared !== prepared)
+      (!grantId || !destinationSession || !prepared || (!rawAudio && status?.prepared !== prepared))
     )
       return;
     grantedPressRef.current = null;
-    if (canResume) void start().finally(press.settle);
+    if (canResume) void start(press.voiceTurn).finally(press.settle);
     else press.settle();
   }, [
     grantId,
@@ -762,6 +775,75 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     rawAudio,
     start,
   ]);
+
+  const startVoiceTurn = useStableCallback(
+    async (
+      ownerKey: string,
+      capture: Parameters<VoiceConversationOptions["startRecording"]>[0],
+    ) => {
+      if (capture.signal.aborted) return null;
+      let text: string | null = null;
+      const { label, readContext } = createTarget();
+      const target: VoiceInputTarget = {
+        ownerKey,
+        label,
+        readContext,
+        signal: capture.signal,
+        persistent: false,
+        open: null,
+        readDraft: () => ({ text: "", selection: { start: 0, end: 0 } }),
+        commitDraft: (transcript) => {
+          text = transcript;
+        },
+        onSamples: (pcm) => {
+          // The worklet batches 16 kHz audio. Measure 20 ms at a time so a click stays short.
+          for (let start = 0; start < pcm.length; start += 320) {
+            const end = Math.min(start + 320, pcm.length);
+            let energy = 0;
+            for (let i = start; i < end; i++) energy += pcm[i]! ** 2;
+            capture.level(Math.sqrt(energy / (end - start)), (end - start) / 16);
+          }
+        },
+      };
+      const release = presentVoiceOwner(ownerKey);
+      let unsubscribe: (() => void) | undefined;
+      let recording = latestRef.current.destinationSession;
+      capture.signal.addEventListener(
+        "abort",
+        () => {
+          release();
+          unsubscribe?.();
+          if (grantedPressRef.current?.voiceTurn === target) dropGrantedPress();
+          const current = recording ?? latestRef.current.destinationSession;
+          if (current?.getSnapshot().target === target) current.cancel();
+        },
+        { once: true },
+      );
+      await start(target);
+      recording = latestRef.current.destinationSession;
+      const active = recording;
+      if (!active || capture.signal.aborted || active.getSnapshot().target !== target) return null;
+      const failure = () => resolveVoiceInputState(active.state, m).error;
+      if (active.state.phase === "error")
+        throw new Error(failure() ?? m(msg("Could not start voice input")));
+      if (active.state.phase !== "recording") return null;
+      unsubscribe = active.subscribe(() => {
+        if (active.getSnapshot().target !== target || active.state.phase !== "recording") {
+          const error = failure();
+          capture.interrupted(error ? new Error(error) : undefined);
+        }
+      });
+      return async () => {
+        unsubscribe?.();
+        if (active.getSnapshot().target !== target || active.state.phase !== "recording")
+          return null;
+        await active.stop();
+        const error = failure();
+        if (error) throw new Error(error);
+        return text;
+      };
+    },
+  );
 
   const destinationReady =
     grantId === null
@@ -827,7 +909,10 @@ export function useEnvironmentSpeechInput(input: HookInput) {
     blocksSubmission: voiceInputBlocksSubmission(state),
     freezesEditor:
       voiceInputBlocksSubmission(state) && (!input.allowDraftEdits || snapshot.sendPending),
-    start,
+    start: useStableCallback(() => start()),
+    startVoiceTurn,
+    canTranscribe:
+      destinationReady || (rawAudio && prepared !== null && currentStatus?.supported !== false),
     rawAudio,
     prewarm: useStableCallback(() => {
       if (rawAudio || !grantId || !prepared || cloudProvider || onDevice || state.phase !== "idle")

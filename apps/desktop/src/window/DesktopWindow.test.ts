@@ -52,7 +52,11 @@ import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
 import * as ElectronTheme from "../electron/ElectronTheme.ts";
 import * as ElectronWindow from "../electron/ElectronWindow.ts";
-import { QUIT_SHORTCUT_CHANNEL, SNAP_SHOT_EVENT_CHANNEL } from "../ipc/channels.ts";
+import {
+  MENU_ACTION_CHANNEL,
+  QUIT_SHORTCUT_CHANNEL,
+  SNAP_SHOT_EVENT_CHANNEL,
+} from "../ipc/channels.ts";
 import * as DesktopServerExposure from "../backend/DesktopServerExposure.ts";
 import * as DesktopWindow from "./DesktopWindow.ts";
 import { QUIT_HOLD_DURATION_MS } from "./QuitHold.ts";
@@ -544,7 +548,7 @@ describe("DesktopWindow", () => {
       }),
   );
 
-  it.effect("leaves Cmd+W to the renderer and blocks repeated presses", () =>
+  it.effect("leaves Cmd+W to the renderer and handles Cmd+Shift+Right once per press", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();
       const createCount = yield* Ref.make(0);
@@ -592,6 +596,27 @@ describe("DesktopWindow", () => {
         );
         beforeInput(event, { ...input, key: "r", isAutoRepeat: false });
         assert.isFalse(fakeWindow.setIgnoreMenuShortcuts.mock.lastCall?.[0]);
+
+        const chord = { ...input, key: "ArrowRight", shift: true, isAutoRepeat: false };
+        for (const other of [
+          { meta: false },
+          { shift: false },
+          { alt: true },
+          { control: true },
+          { type: "keyUp" },
+          { isComposing: true },
+        ]) {
+          beforeInput(event, { ...chord, ...other });
+          assert.isFalse(prevented);
+        }
+        beforeInput(event, chord);
+        assert.isTrue(prevented);
+        prevented = false;
+        beforeInput(event, { ...chord, isAutoRepeat: true });
+        assert.isTrue(prevented);
+        assert.deepEqual(fakeWindow.send.mock.calls, [
+          [MENU_ACTION_CHANNEL, "rightPanel.toggleCrayon"],
+        ]);
       }).pipe(Effect.provide(layer));
     }),
   );
@@ -1018,6 +1043,31 @@ describe("DesktopWindow", () => {
             webPreferences.preload,
             "/repo/apps/desktop/dist-electron/preview-pick-preload.cjs",
           );
+
+          const partition = "persist:t3code-crayon";
+          const src = "https://papierday.com/app";
+          for (const params of [
+            { partition: "persist:t3code-heptabase", src },
+            { partition, src: "https://papierday.com.example/app" },
+            { partition, src: "file:///tmp/other.html" },
+          ]) {
+            const preventDefault = vi.fn();
+            willAttachWebview({ preventDefault }, {}, params);
+            assert.isTrue(preventDefault.mock.calls.length > 0);
+          }
+          const preventDefault = vi.fn();
+          const crayon: Electron.WebPreferences = {
+            preload: "/repo/untrusted.cjs",
+            nodeIntegration: true,
+            sandbox: false,
+          };
+          willAttachWebview({ preventDefault }, crayon, { partition, src });
+          assert.equal(preventDefault.mock.calls.length, 0);
+          assert.isTrue(crayon.sandbox);
+          assert.isTrue(crayon.contextIsolation);
+          assert.isFalse(crayon.nodeIntegration);
+          assert.isUndefined(crayon.preload);
+          assert.isUndefined(crayon.additionalArguments);
         }).pipe(Effect.provide(layer));
       }),
   );
@@ -1371,7 +1421,7 @@ describe("DesktopWindow", () => {
     }),
   );
 
-  it.effect("handles the quit shortcut only from a focused Browser page", () =>
+  it.effect("handles quit and Crayon shortcuts only from a focused webview", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();
       const layer = layerTest({
@@ -1414,6 +1464,8 @@ describe("DesktopWindow", () => {
           isAutoRepeat: false,
         };
         const unfocusedEvent = { preventDefault: vi.fn() };
+        const crayon = { ...keyDown, key: "ArrowRight", code: "ArrowRight", shift: true };
+        guestBeforeInput(unfocusedEvent, crayon);
         guestBeforeInput(unfocusedEvent, keyDown);
         assert.equal(unfocusedEvent.preventDefault.mock.calls.length, 0);
 
@@ -1426,6 +1478,13 @@ describe("DesktopWindow", () => {
         assert.deepEqual(fakeWindow.send.mock.calls, [
           [QUIT_SHORTCUT_CHANNEL, { state: "down", mode: "hold" }],
         ]);
+        guestBeforeInput(focusedEvent, crayon);
+        assert.equal(focusedEvent.preventDefault.mock.calls.length, 2);
+        assert.deepEqual(fakeWindow.send.mock.lastCall, [
+          MENU_ACTION_CHANNEL,
+          "rightPanel.toggleCrayon",
+        ]);
+        assert.isTrue(vi.mocked(fakeWindow.window.webContents.focus).mock.calls.length > 0);
       }).pipe(Effect.provide(layer));
     }),
   );

@@ -1493,3 +1493,19 @@ it.live("notifyOnCompletion wakes the caller after a restart resumes the launche
     }).pipe(Effect.provide(makeServer(true)));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "MCP librarian accepts no project outside a thread and passes the fallback and flag to intake",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const launched: Array<ThreadLaunch.ThreadLaunchInput> = [];
+        const { projectId, call } = yield* clientLaunchHarness({
+          runtimeModeCeiling: "auto",
+          launched,
+        });
+        yield* call("t3_thread_launch", { title: "Fix", message: "Fix the app", librarian: true });
+        expect(launched[0]).toMatchObject({ projectId, librarian: true });
+      }),
+    ),
+);

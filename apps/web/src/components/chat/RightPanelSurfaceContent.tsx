@@ -50,6 +50,8 @@ const DevicePanel = lazyPanel(async () => ({
 }));
 const FilePreviewPanel = lazyPanel(() => import("../files/FilePreviewPanel"));
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
+const TerminalMacPanel = lazyPanel(() => import("../terminalMac/TerminalMacPanel"));
+const CrayonPanel = lazyPanel(() => import("../crayon/CrayonPanel"));
 
 type RightPanelTerminalProps = Omit<
   PersistentThreadTerminalPanelProps,
@@ -168,6 +170,11 @@ export function RightPanelSurfaceContent(props: RightPanelSurfaceContentProps) {
   return (
     <>
       <SelectedSurface key="selected" {...props} />
+      {props.surfaces.some((tab) => tab.kind === "crayon") ? (
+        <Suspense fallback={null}>
+          <CrayonPanel visible={props.visible && surface?.kind === "crayon"} />
+        </Suspense>
+      ) : null}
       {panels.map(({ panel, attachment, key }) => {
         const shown = panel.id === surface?.id;
         return (
@@ -253,6 +260,14 @@ function SelectedSurface(props: RightPanelSurfaceContentProps) {
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
+    case "mac":
+      return (
+        <Suspense fallback={null}>
+          <TerminalMacPanel visible={visible} />
+        </Suspense>
+      );
+    case "crayon":
+      return null;
     case "preview":
       return (
         <Suspense fallback={null}>

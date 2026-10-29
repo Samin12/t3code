@@ -4214,6 +4214,14 @@
   "1d14864a4e15c953": "Impossible de terminer l’enregistrement vocal.",
   "30ddc1e7b6b674a5": "Le brouillon a changé pendant la saisie vocale. La transcription n’a pas été ajoutée.",
   "b41988d3bac56d0c": "Aucune parole détectée.",
+  "3071bc6959f83193": "Démarrer le mode vocal",
+  "22c8a03f2744b6db": "Quitter le mode vocal",
+  "cb5233e9894ce70b": "Passer la réponse",
+  "00305f5d8de99b40": "À l’écoute…",
+  "50fbd8d1734a2f2a": "Transcription…",
+  "6a29e1b969d552b8": "En attente de réponse…",
+  "30b1cadb81e203a5": "Lecture de la réponse…",
+  "201a70f2d49b8eba": "Mode vocal arrêté",
   "4250f1bc9600c13a": "Aucun fichier à cet emplacement ne correspond à une variante de modèle prise en charge qui n’est pas encore installée.",
   "7f312331e19e4fea": "La transcription en direct ne répond plus.",
   "2dbbedc82a1e6f3b": "La transcription vocale a été annulée.",
@@ -8595,5 +8603,7 @@
   "090873a9148d7a14": "Utilisez 48 caractères au maximum.",
   "e16b34af251301d1": "Un autre thème porte déjà ce nom.",
   "b1735c6043d3add0": ["Saisissez une couleur, par exemple ", ["example"], "."],
-  "3bc863e1b606f92e": "Coller le JSON"
+  "3bc863e1b606f92e": "Coller le JSON",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

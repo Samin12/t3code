@@ -7,6 +7,20 @@ internal import UIKit
 final class HybridT3Voice: HybridT3VoiceSpec {
   private var recorder: AVAudioRecorder?
   private var sessionConfigured = false
+  private let speaker = ReplySpeaker()
+
+  func speak(text: String) throws -> any Promise<Void> {
+    let result: any Promise<Void> = .pending()
+    DispatchQueue.main.async { [speaker] in speaker.start(text, result: result) }
+    return result
+  }
+
+  func stopSpeaking() {
+    DispatchQueue.main.async { [speaker] in speaker.stop() }
+  }
+
+  func dispose() { stopSpeaking() }
+  deinit { stopSpeaking() }
 
   func microphonePermission() throws -> String {
     switch AVAudioApplication.shared.recordPermission {
@@ -190,6 +204,46 @@ final class HybridT3Voice: HybridT3VoiceSpec {
       guard #available(iOS 26, *) else { throw RuntimeError("On-device transcription needs iOS 26") }
       return try await AppleSpeechEngine.transcribe(locale, file: URL(fileURLWithPath: path))
     }
+  }
+}
+
+private final class ReplySpeaker: NSObject, AVSpeechSynthesizerDelegate {
+  private var active: (synth: AVSpeechSynthesizer, result: any Promise<Void>)?
+
+  func start(_ text: String, result: any Promise<Void>) {
+    stop()
+    guard !text.isEmpty else { return result.resolve() }
+    guard let voice = AVSpeechSynthesisVoice(language: nil) else {
+      return result.reject(error: RuntimeError("No system voice is available"))
+    }
+    let synth = AVSpeechSynthesizer()
+    // Keep the system-managed speech session separate from dictation's recording session.
+    synth.usesApplicationAudioSession = false
+    synth.delegate = self
+    active = (synth, result)
+    let utterance = AVSpeechUtterance(string: text)
+    utterance.voice = voice
+    synth.speak(utterance)
+  }
+
+  func stop() {
+    guard let current = active else { return }
+    active = nil
+    current.synth.delegate = nil
+    current.synth.stopSpeaking(at: .immediate)
+    current.result.resolve()
+  }
+
+  func speechSynthesizer(_ synth: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+    guard let current = active, current.synth === synth else { return }
+    active = nil
+    current.result.resolve()
+  }
+
+  func speechSynthesizer(_ synth: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+    guard let current = active, current.synth === synth else { return }
+    active = nil
+    current.result.reject(error: RuntimeError("Speech was interrupted"))
   }
 }
 

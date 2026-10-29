@@ -525,7 +525,7 @@ export default defineConfig(({ command, mode }) => {
       // Warm the module graph before first request to avoid serial import transforms over tailnet.
       // Bundled dev ignores this; warmBundledDevPlugin handles it there.
       warmup: {
-        clientFiles: ["./src/main.tsx"],
+        clientFiles: mode === "test" ? [] : ["./src/main.tsx"],
       },
       watch: { exclude: rolldownWatchExclude },
       // Tests render against an in-process fake environment; a session's T3CODE_PORT would route them to a live server.

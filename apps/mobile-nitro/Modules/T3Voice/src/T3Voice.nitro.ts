@@ -26,6 +26,10 @@ export declare class T3Voice extends HybridObject {
   /** Asks once; resolves whether access is granted. */
   requestMicrophonePermission(): Promise<boolean>;
 
+  /** Settles when this reply finishes or is stopped, before listening resumes. */
+  speak(text: string): Promise<void>;
+  stopSpeaking(): void;
+
   /** Activates the recording audio session so external/Bluetooth routes can be queried and selected. */
   configureRecordingSession(allowBluetooth: boolean): Promise<void>;
   /** Connected microphone inputs; on iOS, call after `configureRecordingSession` to include Bluetooth/wired routes. */

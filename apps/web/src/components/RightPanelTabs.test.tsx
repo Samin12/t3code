@@ -23,6 +23,7 @@ describe("surface shortcuts", () => {
     { shortcut: "D", available: false, label: "Diff" },
     { shortcut: "T", available: true, label: "Terminal" },
     { shortcut: "M", available: true, label: "Device" },
+    { shortcut: "V", available: true, label: "Mac" },
   ] as const;
 
   it("falls back to the physical key when the layout types a non-Latin letter or mark", () => {
@@ -45,6 +46,13 @@ describe("surface shortcuts", () => {
     // Ukrainian layout: the D key types "\u0432", but the Diff surface is unavailable.
     expect(
       surfaceShortcutActionForKey(actions, shortcutEvent("\u0432", { code: "KeyD" })),
+    ).toBeNull();
+  });
+
+  it("opens the Mac panel with V", () => {
+    expect(surfaceShortcutActionForKey(actions, shortcutEvent("v"))).toBe(actions[4]);
+    expect(
+      surfaceShortcutActionForKey(actions, shortcutEvent("v", { defaultPrevented: true })),
     ).toBeNull();
   });
 });

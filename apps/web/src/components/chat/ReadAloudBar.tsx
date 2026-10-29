@@ -5,7 +5,7 @@ import { ArrowDownIcon, ArrowUpIcon, PauseIcon, PlayIcon, SquareIcon } from "luc
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
-import { readAloudController } from "../../speech/readAloud";
+import { readAloudController, VOICE_MODE_PLAYBACK_PREFIX } from "../../speech/readAloud";
 import {
   readAloudAway,
   returnToReadAloud,
@@ -30,7 +30,8 @@ export function ReadAloudBar() {
   const away = useSyncExternalStore(subscribeReadAloudAway, readAloudAway);
   const settings = useClientSettings((value) => value.readAloud);
   const shown =
-    state.status === "loading" || state.status === "playing" || state.status === "paused";
+    !state.id?.startsWith(VOICE_MODE_PLAYBACK_PREFIX) &&
+    (state.status === "loading" || state.status === "playing" || state.status === "paused");
   const [level, setLevel] = useState(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Follows the playing audio's loudness, which only the player reports.
   useEffect(() => (shown ? readAloudController.subscribeLevel(setLevel) : undefined), [shown]);

@@ -6234,7 +6234,9 @@ describe("OrchestratorMcpService thread stop", () => {
           });
           yield* worker.drain();
           yield* Fiber.join(parentRunning);
-          const parentRun = (yield* orchestrator.getThreadProjection(parentThreadId)).runs[0]!;
+          const parentProjection = yield* orchestrator.getThreadProjection(parentThreadId);
+          const parentRun = parentProjection.runs[0]!;
+          assert.isDefined(parentProjection.thread.callName);
           const childRunning = yield* turnRunning();
           yield* orchestrator.dispatch({
             type: "delegated_task.request",
@@ -6355,6 +6357,7 @@ describe("OrchestratorMcpService thread stop", () => {
             .pipe(TestClock.withLive);
           assert.deepEqual(blocked, {
             threadId: parentThreadId,
+            callName: parentProjection.thread.callName,
             runId: parentRun.id,
             status: "completed",
             timedOut: true,

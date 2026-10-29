@@ -22,6 +22,14 @@ import type {
   DesktopAppActivationResponse,
 } from "./desktopAppActivation.ts";
 
+export {
+  type TerminalMacEvent,
+  type TerminalMacFrame,
+  TerminalMacRequest,
+  TerminalMacResponse,
+  TerminalMacState,
+} from "./terminalMac.ts";
+
 export interface ContextMenuItem<T extends string = string> {
   id: T;
   label: string;
@@ -660,6 +668,11 @@ export interface DesktopPreviewRecordingInputEvent {
   readonly input: DesktopPreviewRecordingInput;
 }
 
+export const DESKTOP_CRAYON = {
+  src: "https://papierday.com/app",
+  partition: "persist:t3code-crayon",
+} as const;
+
 export interface DesktopPreviewWebviewConfig {
   partition: string;
   /** Sandboxed and context-isolated; the picker preload reaches React through a function it runs in the page. */
@@ -1154,6 +1167,14 @@ export interface DesktopBridge {
     readonly clerkJwtTemplate: string;
     readonly relayUrl: string;
   } | null;
+  terminalMac?: {
+    request: (
+      input: import("./terminalMac.ts").TerminalMacRequest,
+    ) => Promise<import("./terminalMac.ts").TerminalMacResponse>;
+    subscribe: (
+      listener: (event: import("./terminalMac.ts").TerminalMacEvent) => void,
+    ) => () => void;
+  };
   getAppBranding: () => DesktopAppBranding | null;
   getDatabaseMigrationProgress?: () => Promise<DatabaseMigrationProgress | null>;
   /** `null` until the desktop host has read the login shell's environment; ask again later. */

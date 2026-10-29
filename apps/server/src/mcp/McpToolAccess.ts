@@ -1,4 +1,4 @@
-import type { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2LinkOrigin } from "@t3tools/contracts/orchestrationV2";
 import {
   OrchestratorMcpEnvironmentTarget,
@@ -44,6 +44,7 @@ import {
   readCaller,
   unavailable,
 } from "./threadAccess.ts";
+import { resolveThreadReference } from "./threadCallNameResolution.ts";
 
 /** Private constructors only enforce types; the token also blocks runtime construction. */
 const builtHere: unique symbol = Symbol("t3/mcp/McpToolAccess/builtHere");
@@ -494,6 +495,32 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
   for (const [name, declaration] of Object.entries<Declaration<unknown>>(declarations)) {
     const tool = toolkit.tools[name];
     if (tool === undefined) continue;
+    const local = handlers[name] as (
+      params: object,
+    ) => Effect.Effect<unknown, OrchestratorMcpFailure>;
+    const parameters: unknown = tool.parametersSchema;
+    const references = ["threadId", "targetThreadId", "sourceThreadId"].filter(
+      (field) =>
+        Predicate.hasProperty(parameters, "fields") &&
+        Predicate.hasProperty(parameters.fields, field),
+    );
+    if (references.length > 0) {
+      handlers[name] = (params: Record<string, unknown>) =>
+        Effect.gen(function* () {
+          const caller = yield* loadCaller();
+          const resolved = { ...params };
+          for (const field of references) {
+            const reference = params[field];
+            if (typeof reference === "string")
+              resolved[field] = yield* resolveThreadReference(
+                caller.threads,
+                caller.scope,
+                ThreadId.make(reference),
+              );
+          }
+          return yield* local(resolved);
+        });
+    }
     const remote = remoteCheckOf(declaration);
     if (
       remote === undefined &&

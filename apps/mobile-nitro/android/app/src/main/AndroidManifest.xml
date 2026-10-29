@@ -8,6 +8,12 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
 
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.TTS_SERVICE" />
+    </intent>
+  </queries>
+
   <!-- Google Play treats hardware implied by a permission as required unless it is marked optional,
        and then hides the app on devices without it. -->
   <uses-feature android:name="android.hardware.camera" android:required="false" />

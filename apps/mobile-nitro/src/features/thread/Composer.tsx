@@ -81,6 +81,7 @@ import {
   codexArtifactTemplatePromptToAppend,
   type CodexArtifactTemplate,
 } from "@t3tools/shared/codexArtifactTemplates";
+import { voiceConversationLabels } from "@t3tools/client-runtime/voice-input";
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import { isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { trimMessageText } from "@t3tools/shared/model";
@@ -216,6 +217,7 @@ import {
 import { ComposerFeedback } from "./ComposerFeedback.tsx";
 import { ComposerUsageLimits } from "./ComposerUsageLimits.tsx";
 import { useDictation } from "./dictation.ts";
+import { useVoiceConversation } from "./useVoiceConversation.ts";
 import { globalVoiceSession } from "../voice/voiceSession.ts";
 import {
   type ComposerSendPresentation,
@@ -714,6 +716,7 @@ export const Composer = memo(function Composer(props: {
   /** An existing thread's run: Stop, Resume, the send-mode menu and approvals a send declines. */
   readonly run?: {
     readonly controls: ThreadRunControls;
+    readonly voiceReady: boolean;
     readonly userInput: ThreadPendingUserInput | null;
     /** Approvals a send declines first (none while a question is open). */
     readonly approvals: ReadonlyArray<ThreadPendingApproval>;
@@ -1272,6 +1275,23 @@ export const Composer = memo(function Composer(props: {
     workspaceBlocked || attachmentBlock !== null || operateDenied || modelUnavailable;
   const sendOpen = !sendBlocked && !importsPending && canEdit && !sendInFlight && !savingPaste;
   const canSend = hasContent && sendOpen && !dictating;
+  const voiceEnabled =
+    props.run?.voiceReady === true &&
+    props.onSend === undefined &&
+    queuedEdit === null &&
+    !(freshSession && local.offersFreshSession) &&
+    !workspaceBlocked &&
+    !modelUnavailable &&
+    connected &&
+    canOperate &&
+    dictation.transcriptionAvailable;
+  const voice = useVoiceConversation({
+    threadRef: props.threadRef,
+    enabled: voiceEnabled,
+    onError: setError,
+  });
+  const showVoiceButton =
+    voice.active || (voiceEnabled && dictation.isAvailable && phase === "idle");
   // Send stops the microphone. Check the draft again once the recording or transcript lands.
   const canSendDictation =
     sendOpen && (recording || (transcribing && !dictation.rawAudio)) && !dictation.sendQueued;
@@ -1926,7 +1946,17 @@ export const Composer = memo(function Composer(props: {
       {/* The expanded row spells out the model, as apps/mobile's expanded toolbar does. */}
       <ModelChip threadRef={props.threadRef} compact={!expanded} summary={summary} />
       {expanded ? <View layout={{ flex: 1 }} /> : null}
-      {dictation.isAvailable || dictating ? (
+      {showVoiceButton ? (
+        <RoundButton
+          icon={voice.active ? "xmark" : "waveform"}
+          title={m(voice.active ? voiceConversationLabels.end : voiceConversationLabels.start)}
+          onPress={voice.active ? voice.end : voice.start}
+          filled={false}
+          large={usesLargeControls}
+          tone={voice.active ? "secondary" : undefined}
+        />
+      ) : null}
+      {!voice.active && (dictation.isAvailable || dictating) ? (
         <RoundButton
           icon={phase === "recording" ? "stop.fill" : "mic"}
           title={
@@ -2011,13 +2041,18 @@ export const Composer = memo(function Composer(props: {
       flex: 1,
       // apps/mobile's INLINE_EDITOR_MIN_WIDTH: the draft keeps its share of the
       // one-row composer unless attachments or the compaction control need it.
-      minWidth: expanded || hasCompactAttachments ? 0 : ("40%" as const),
+      minWidth:
+        expanded || hasCompactAttachments
+          ? 0
+          : showVoiceButton
+            ? MIN_MEASURABLE_WIDTH
+            : ("40%" as const),
       height: editorHeight,
       // apps/mobile's inline editor starts 4 pt after the attach button.
       marginLeft: expanded ? EXPANDED_TEXT_INSET - rowPadding : 2,
       marginRight: expanded ? EXPANDED_TEXT_INSET - rowPadding : 0,
     }),
-    [expanded, hasCompactAttachments, editorHeight, rowPadding],
+    [expanded, hasCompactAttachments, editorHeight, rowPadding, showVoiceButton],
   );
   return (
     <View
@@ -2165,6 +2200,37 @@ export const Composer = memo(function Composer(props: {
         </Text>
       )}
       <ComposerSurface radius={pillRadius}>
+        {voice.phase !== "idle" ? (
+          <View
+            layout={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 8,
+              paddingLeft: 16,
+              paddingRight: 12,
+              minHeight: 36,
+            }}
+          >
+            <Icon name="waveform" size={14} color={theme.secondary} />
+            <Text color={theme.muted} fontSize={13} numberOfLines={1} layout={{ flex: 1 }}>
+              {m(voiceConversationLabels[voice.phase])}
+            </Text>
+            {voice.phase === "listening" || voice.phase === "speaking" ? (
+              <Pressable
+                onPress={voice.phase === "listening" ? voice.finish : voice.skip}
+                layout={{ height: 36, justifyContent: "center", paddingLeft: 8, paddingRight: 4 }}
+              >
+                <Text fontSize={14} fontWeight="medium" color={theme.primaryText}>
+                  {m(
+                    voice.phase === "listening"
+                      ? voiceConversationLabels.finish
+                      : voiceConversationLabels.skip,
+                  )}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
         {showAttachmentStrip ? (
           <View layout={{ paddingLeft: 14, paddingRight: 14, paddingTop: 12, paddingBottom: 2 }}>
             <AttachmentStrip

@@ -1,4 +1,5 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EventId,
   NodeId,
@@ -12,10 +13,13 @@ import type { McpAppRequestError } from "@t3tools/contracts/mcpApps";
 import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { assert, describe, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -113,9 +117,13 @@ const makeAdapter = (
   },
 });
 
-const makeLayer = (options?: { readonly mcpApps?: ProviderAdapter.ProviderAdapterMcpApps }) => {
+const makeLayer = (options?: {
+  readonly mcpApps?: ProviderAdapter.ProviderAdapterMcpApps;
+  readonly settings?: Parameters<typeof ServerSettings.layerTest>[0];
+  readonly onSpawn?: () => void;
+}) => {
   const layerDb = SqlitePersistence.layerMemory;
-  const layerSettings = ServerSettings.layerTest();
+  const layerSettings = ServerSettings.layerTest(options?.settings);
   const layerProjection = ProjectionStore.layer.pipe(
     Layer.provide(NodeCrypto.layerDigest),
     Layer.provide(layerDb),
@@ -134,8 +142,9 @@ const makeLayer = (options?: { readonly mcpApps?: ProviderAdapter.ProviderAdapte
     Layer.provideMerge(layerSettings),
   );
   const layerModelContext = McpAppModelContext.layer.pipe(Layer.provide(layerDb));
-  const layerRequests = McpAppRequests.layer.pipe(
+  const layerRequests = Layer.fresh(McpAppRequests.layer).pipe(
     Layer.provide(Layer.mergeAll(layerCore, layerThreads, layerModelContext)),
+    Layer.provide(videoSpawner(options?.onSpawn)),
   );
   return Layer.mergeAll(
     layerDb,
@@ -151,15 +160,24 @@ const seedAppThread = Effect.fn("seedAppThread")(function* (
   options: {
     readonly live?: boolean;
     readonly seedLineage?: boolean;
+    readonly item?: typeof appItem;
+    readonly disableVideo?: boolean;
   } = {},
 ) {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
   const putThread = (thread: OrchestrationV2AppThread) =>
     projections.apply(threadCreatedEvent(`event:thread:${thread.id}`, thread));
-  yield* putThread(makeAppThread(threadId, { activeProviderThreadId: providerThreadId }));
+  yield* putThread(
+    makeAppThread(threadId, {
+      activeProviderThreadId: providerThreadId,
+      ...(options.disableVideo
+        ? { toolOverrides: { mcpServers: { t3_videos: false }, skills: {} } }
+        : {}),
+    }),
+  );
   yield* projections.apply(providerThreadUpdatedEvent("event:provider-thread", appProviderThread));
-  yield* projections.apply(turnItemUpdatedEvent("event:turn-item", appItem));
+  yield* projections.apply(turnItemUpdatedEvent("event:turn-item", options.item ?? appItem));
   if (options.live !== false) {
     yield* providerSessions.open({
       threadId,
@@ -255,7 +273,173 @@ const reason = <A, R>(effect: Effect.Effect<A, McpAppRequestError, R>) =>
     Effect.map((error) => error.reason),
   );
 
+const video = { film: "film-1", cut: "cut-1", stamp: "01".repeat(16) };
+const videoBase = `t3video://cut/${video.film}/${video.cut}/${video.stamp}/`;
+const videoSettings = (script = "/studio/SaminOS/Projects/v2-local/inline_mcp.py") => ({
+  projectSettingsOverrides: {
+    [projectId]: {
+      mcpServers: {
+        t3_videos: {
+          enabled: true,
+          transport: {
+            type: "stdio" as const,
+            command: "/opt/homebrew/bin/python3",
+            args: ["-I", script],
+            env: [],
+          },
+        },
+      },
+    },
+  },
+});
+const videoItem = {
+  ...appItem,
+  toolName: "t3_videos.open_player",
+  input: { film: video.film, cut: video.cut },
+  output: {
+    t3McpApp: {
+      ...app,
+      server: "t3_videos",
+      tool: "open_player",
+      resourceUri: "ui://t3-videos/review-v1.6.html",
+    },
+    result: { content: [], structuredContent: { video } },
+  },
+};
+
+// Exercise the actual MCP handshake, frame limits and binary wire conversion.
+const videoSpawner = (onSpawn?: () => void) =>
+  Layer.effect(
+    ChildProcessSpawner.ChildProcessSpawner,
+    Effect.map(ChildProcessSpawner.ChildProcessSpawner, (spawner) =>
+      ChildProcessSpawner.make((command) => {
+        if (!ChildProcess.isStandardCommand(command)) return Effect.die("unexpected pipeline");
+        assert.equal(command.command, "/opt/homebrew/bin/python3");
+        assert.deepEqual(command.args, ["-I", "/studio/SaminOS/Projects/v2-local/inline_mcp.py"]);
+        onSpawn?.();
+        return spawner.spawn(
+          ChildProcess.make(process.execPath, [
+            "-e",
+            `
+        require("node:readline").createInterface({input:process.stdin}).on("line", line => {
+          const { id, method, params } = JSON.parse(line);
+          if (id === undefined) return;
+          const result = method === "initialize"
+            ? { protocolVersion: params.protocolVersion, capabilities: {resources:{}}, serverInfo: {name:"t3_videos",version:"1.6"} }
+            : { contents: [{ uri:params.uri, blob:params.uri.endsWith("preview") ? "A".repeat(2200000) : "AQI=", _meta:{last:true} }] };
+          console.log(JSON.stringify({ jsonrpc:"2.0", id, result }));
+        });
+      `,
+          ]),
+        );
+      }),
+    ),
+  ).pipe(Layer.provide(NodeServices.layer));
+
 describe("McpAppRequests", () => {
+  it.effect(
+    "reads a saved player's text-only result even when its live provider lost the server",
+    () =>
+      Effect.gen(function* () {
+        yield* seedAppThread({
+          item: {
+            ...videoItem,
+            toolName: "mcp__t3_videos__open_player",
+            output: {
+              ...videoItem.output,
+              result: { content: [{ type: "text", text: JSON.stringify({ video }) }] },
+            },
+          },
+        });
+        const requests = yield* McpAppRequests.McpAppRequests;
+        const uri = videoBase + "stream/0/0";
+        assert.deepEqual(yield* requests.readResource({ threadId, itemId, uri }), {
+          contents: [{ uri, blob: "AQI=", _meta: { last: true } }],
+        });
+      }).pipe(
+        Effect.provide(
+          makeLayer({
+            settings: videoSettings(),
+            mcpApps: {
+              ...makeMcpApps().mcpApps,
+              readResource: () => Effect.die("unknown MCP server"),
+            },
+          }),
+        ),
+        Effect.provideService(HostProcess.HomeDirectory, "/studio"),
+      ),
+  );
+  it.effect(
+    "reads only the saved cut after its provider has stopped, reusing a bounded Studio process",
+    () => {
+      let spawns = 0;
+      return Effect.gen(function* () {
+        yield* seedAppThread({ live: false, item: videoItem });
+        const requests = yield* McpAppRequests.McpAppRequests;
+        const read = (uri: string) => requests.readResource({ threadId, itemId, uri });
+        for (const uri of [
+          videoBase.replace("cut-1", "cut-2") + "notes",
+          videoBase.replace(video.stamp, "00".repeat(16)) + "notes",
+          videoBase + "stream/0/1?url=https://other.invalid",
+          videoBase + "tools/call",
+          "https://other.invalid",
+        ]) {
+          assert.equal(yield* reason(read(uri)), "session-stopped");
+        }
+        assert.equal(spawns, 0);
+        for (const operation of ["part/0/0", "stream/1/0", "whole/0/0"]) {
+          const uri = videoBase + operation;
+          assert.deepEqual(yield* read(uri), {
+            contents: [{ uri, blob: "AQI=", _meta: { last: true } }],
+          });
+        }
+        assert.equal(spawns, 1);
+        assert.equal(
+          yield* reason(
+            requests.callTool({ threadId, itemId, name: "save_comments", arguments: {} }),
+          ),
+          "session-stopped",
+        );
+        assert.equal(yield* reason(read(videoBase + "preview")), "session-stopped");
+        yield* read(videoBase + "part/0/0");
+        assert.equal(spawns, 2);
+      }).pipe(
+        Effect.provide(makeLayer({ settings: videoSettings(), onSpawn: () => spawns++ })),
+        Effect.provideService(HostProcess.HomeDirectory, "/studio"),
+      );
+    },
+  );
+
+  it.effect("does not start a disabled, replaced or untrusted video server", () =>
+    Effect.forEach(
+      [
+        { settings: videoSettings(), disableVideo: true, item: videoItem },
+        { settings: videoSettings("/somewhere-else.py"), disableVideo: false, item: videoItem },
+        {
+          settings: videoSettings(),
+          disableVideo: false,
+          item: {
+            ...videoItem,
+            output: { ...videoItem.output, result: { ...videoItem.output.result, isError: true } },
+          },
+        },
+      ],
+      ({ settings, disableVideo, item }) =>
+        Effect.gen(function* () {
+          yield* seedAppThread({ live: false, item, disableVideo });
+          const requests = yield* McpAppRequests.McpAppRequests;
+          assert.equal(
+            yield* reason(requests.readResource({ threadId, itemId, uri: videoBase + "notes" })),
+            "session-stopped",
+          );
+        }).pipe(
+          Effect.provide(makeLayer({ settings, onSpawn: () => assert.fail("unexpected spawn") })),
+          Effect.provideService(HostProcess.HomeDirectory, "/studio"),
+        ),
+      { discard: true },
+    ),
+  );
+
   const makeMcpApps = () => {
     const calls: Array<{ server: string; tool: string }> = [];
     const mcpApps: ProviderAdapter.ProviderAdapterMcpApps = {

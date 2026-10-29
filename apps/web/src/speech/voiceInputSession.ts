@@ -72,6 +72,8 @@ export type VoiceInputTarget = {
   readonly attachRecording?:
     | ((wav: Uint8Array<ArrayBuffer>, addition: AttachmentAddition) => Promise<void>)
     | null;
+  readonly onSamples?: (pcm: Float32Array) => void;
+  readonly signal?: AbortSignal;
   readonly ownerKey: string;
   /** Names the draft in the indicator shown while its editor is off screen. */
   readonly label: string | null;
@@ -207,6 +209,7 @@ export class VoiceInputSession {
         };
       },
       getMicrophoneId: chooseRecordingMicrophone,
+      onSamples: (pcm: Float32Array) => this.target?.onSamples?.(pcm),
       onLevel: (level: number) => {
         this.levelHistory.copyWithin(0, 1);
         this.levelHistory[VOICE_LEVEL_HISTORY - 1] = level;

@@ -122,6 +122,8 @@ function primeAudio() {
   void audio.play().catch(() => {});
 }
 
+export const VOICE_MODE_PLAYBACK_PREFIX = "conversation:";
+
 export const readAloudController = createReadAloudController(
   async (text, settings, signal, from) => {
     if (settings.provider === "system")

@@ -136,6 +136,7 @@ export type VoiceInputTarget = {
   readonly readDraft: () => VoiceDraftSnapshot | null;
   readonly commitDraft: (text: string, selection: VoiceDraftSnapshot["selection"]) => void;
   readonly recordingHandler: VoiceRecordingHandler | null;
+  readonly onLevel?: (rms: number, frameMillis: number) => void;
 };
 
 export type VoiceInputSnapshot = {
@@ -234,8 +235,8 @@ class GlobalVoiceSession {
     return controller.start();
   }
 
-  stop(): void {
-    void this.controller?.stop();
+  stop(): Promise<void> {
+    return this.controller?.stop() ?? Promise.resolve();
   }
 
   /** Finish recording and hold the send until the audio or transcript reaches the draft. */
@@ -274,6 +275,10 @@ class GlobalVoiceSession {
     if (ownerKey !== undefined && ownerKey !== null && this.target?.ownerKey !== ownerKey) return;
     this.setPendingSend(null);
     this.controller?.cancel();
+    if (this.target?.onLevel && this.target.ownerKey === ownerKey) {
+      this.target = null;
+      this.publish({ ...this.snapshot, ownerKey: null, label: null });
+    }
   }
 
   private setPendingSend(pendingSend: VoiceInputSnapshot["pendingSend"]): void {
@@ -423,6 +428,10 @@ class GlobalVoiceSession {
         error: null,
         url: this.recorder.uri,
       });
+      return;
+    }
+    if (this.target?.onLevel) {
+      this.target.onLevel(10 ** (sample.metering / 20), METERING_INTERVAL_MS);
       return;
     }
     const nextLevel = normalizeDecibels(sample.metering);

@@ -2,6 +2,14 @@
 
 Press the microphone or `mod+shift+d` on web or desktop. **Stop** lets you review the draft. **Send** finishes and submits immediately. Escape discards. Browser recording needs HTTPS or localhost. Use desktop for remote HTTP hosts.
 
+## Talk with your agent
+
+Open an existing thread and select **Start voice mode** beside the microphone. Speak, then pause for about a second or choose **Send now**. T3 Code sends the transcript to the selected agent in that thread. Your draft and attachments stay put. If the agent is busy, the message waits in the queue.
+
+After the agent replies, T3 Code reads the answer aloud and listens again. Choose **Skip reply** to speak sooner. **End voice mode** stops listening and playback. On desktop and web, you can also press **Esc**. Ending voice mode leaves work already sent to the agent running.
+
+Voice mode uses your transcription destination and read-aloud voice. If read aloud is off, it uses your device’s voice for the conversation. To enable transcription, open **Settings → Voice**.
+
 ## Choose where audio goes
 
 Open **Settings → Voice → Transcribe with** (**Transcribe on** on mobile).

@@ -4211,6 +4211,14 @@
   "1d14864a4e15c953": "No se pudo terminar la grabación de voz.",
   "30ddc1e7b6b674a5": "El borrador cambió mientras la entrada de voz estaba activa. No se añadió la transcripción.",
   "b41988d3bac56d0c": "No se detectó voz.",
+  "3071bc6959f83193": "Iniciar modo de voz",
+  "22c8a03f2744b6db": "Finalizar modo de voz",
+  "cb5233e9894ce70b": "Omitir respuesta",
+  "00305f5d8de99b40": "Escuchando…",
+  "50fbd8d1734a2f2a": "Transcribiendo…",
+  "6a29e1b969d552b8": "Esperando respuesta…",
+  "30b1cadb81e203a5": "Leyendo la respuesta…",
+  "201a70f2d49b8eba": "Se detuvo el modo de voz",
   "4250f1bc9600c13a": "Ningún archivo de esa ruta coincide con una variante de modelo compatible que aún no esté instalada.",
   "7f312331e19e4fea": "La transcripción en directo dejó de responder.",
   "2dbbedc82a1e6f3b": "Se canceló la transcripción de voz.",
@@ -8575,5 +8583,7 @@
   "090873a9148d7a14": "Usa 48 caracteres o menos.",
   "e16b34af251301d1": "Otro tema ya tiene este nombre.",
   "b1735c6043d3add0": ["Introduce un color como ", ["example"], "."],
-  "3bc863e1b606f92e": "Pegar JSON"
+  "3bc863e1b606f92e": "Pegar JSON",
+  "c990c88775c700d1": [["count", "plural", { "one": ["Prepared ", ["count"], " decision card"], "other": ["Prepared ", ["count"], " decision cards"] }]],
+  "1b3b838abab7a9c4": [["count", "plural", { "one": ["Tried to prepare ", ["count"], " decision card"], "other": ["Tried to prepare ", ["count"], " decision cards"] }]]
 }

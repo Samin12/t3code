@@ -32,6 +32,8 @@ export interface CommandScopeOptions {
   readonly available?: (command: KeybindingCommand) => boolean;
   /** For shortcuts that are not keybinding commands (Escape, "/"); runs before command lookup. */
   readonly onKeyDown?: CommandHandler;
+  /** Handlers for pattern commands (`project.<slug>.newThread`) the static map cannot list. */
+  readonly resolveCommand?: (command: KeybindingCommand) => CommandHandler | undefined;
   /**
    * Run in the capture phase, ahead of focused widgets that consume the key
    * themselves (the terminal encodes Ctrl+Shift+T and stops propagation).
@@ -83,16 +85,18 @@ export function isInsideKeybindingCapture(target: EventTarget | null): boolean {
 function scopeCommandHandler(scope: CommandScope, event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229) return undefined;
   const { commands, options } = scope;
+  const handlerFor = (command: KeybindingCommand) =>
+    commands[command] ?? options.resolveCommand?.(command);
   const command = resolveShortcutCommand(
     event,
     options.keybindings?.() ?? appAtomRegistry.get(primaryServerKeybindingsAtom),
     {
-      matchCommand: (candidate) => commands[candidate] !== undefined,
+      matchCommand: (candidate) => handlerFor(candidate) !== undefined,
       readContext: () => ({ ...readFocusContext(event), ...options.context?.() }),
     },
   );
   if (command === null || options.available?.(command) === false) return undefined;
-  return commands[command];
+  return handlerFor(command);
 }
 
 function runScope(scope: CommandScope, event: KeyboardEvent): boolean {

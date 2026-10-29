@@ -24,6 +24,7 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import * as ProviderSessionManager from "../orchestration-v2/ProviderSessionManager.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpAppModelContext from "./McpAppModelContext.ts";
+import * as T3VideoResources from "./T3VideoResources.ts";
 
 /** Reports stopped sessions without starting them; app views must not spend provider turns. */
 export class McpAppRequests extends Context.Service<
@@ -60,6 +61,7 @@ const make = Effect.gen(function* () {
   const threadManagement = yield* ThreadManagementService.ThreadManagementService;
   const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
   const modelContext = yield* McpAppModelContext.McpAppModelContext;
+  const readVideo = yield* T3VideoResources.make;
 
   const fail = (threadId: ThreadId, reason: McpAppRequestError["reason"], cause?: unknown) =>
     new McpAppRequestError({ threadId, reason, ...(cause === undefined ? {} : { cause }) });
@@ -79,17 +81,20 @@ const make = Effect.gen(function* () {
       .pipe(Effect.mapError((cause) => fail(input.threadId, "request-failed", cause)));
     const app: McpAppReference | undefined =
       item?.type === "dynamic_tool" ? mcpAppFromToolItem(item) : undefined;
-    if (item === null || app === undefined || item.providerThreadId == null) {
+    if (item?.type !== "dynamic_tool" || app === undefined || item.providerThreadId == null) {
       return yield* fail(input.threadId, "not-an-app");
     }
-    return { app, providerThreadId: item.providerThreadId };
+    return { app, providerThreadId: item.providerThreadId, item };
   });
 
-  const resolve = Effect.fn("McpAppRequests.resolve")(function* (input: {
-    readonly threadId: ThreadId;
-    readonly itemId: TurnItemId;
-  }) {
-    const { app, providerThreadId } = yield* resolveApp(input);
+  const resolve = Effect.fn("McpAppRequests.resolve")(function* (
+    input: {
+      readonly threadId: ThreadId;
+      readonly itemId: TurnItemId;
+    },
+    target?: Effect.Success<ReturnType<typeof resolveApp>>,
+  ) {
+    const { app, providerThreadId } = target ?? (yield* resolveApp(input));
     const projection = yield* threadManagement
       .getThreadRecords(input.threadId, ["providerThreads"], {
         providerThreadIds: [providerThreadId],
@@ -155,7 +160,18 @@ const make = Effect.gen(function* () {
   const readResource = Effect.fn("McpAppRequests.readResource")(function* (
     input: McpAppReadResourceInput,
   ) {
-    const resolved = yield* resolve(input);
+    const target = yield* resolveApp(input);
+    if (
+      target.item.status === "completed" &&
+      T3VideoResources.matches(target.app, target.item.output, input.uri)
+    ) {
+      const { thread } = yield* threadManagement
+        .getThreadRecords(input.threadId, [])
+        .pipe(Effect.mapError((cause) => fail(input.threadId, "request-failed", cause)));
+      const cached = yield* readVideo(thread, input.uri);
+      if (cached !== undefined) return cached;
+    }
+    const resolved = yield* resolve(input, target);
     return yield* resolved.mcpApps
       .readResource({
         providerThread: resolved.providerThread,

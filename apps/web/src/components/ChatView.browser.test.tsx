@@ -973,6 +973,10 @@ it("returns focus to the pop-out composer when one of its menus closes", async (
     trigger.click();
   });
   await vi.waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("true"));
+  // The trigger reports expanded before the picker moves focus to its search field.
+  await vi.waitFor(() =>
+    expect(popout.activeElement?.matches("[data-model-picker-content] input")).toBe(true),
+  );
   const PopoutKeyboardEvent = (popoutWindow as typeof window).KeyboardEvent;
   await act(async () => {
     popout.activeElement?.dispatchEvent(
@@ -1768,8 +1772,17 @@ it("a tool call's start and finish reach the timeline without rendering the chat
   const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
   const thread = { ...history, runs: [run] };
   using _environment = installFakeEnvironment([thread]);
-  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await using app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
+  // Opening the thread resizes the composer. Let ChatView apply that inset before counting renders.
+  const overlay = app.container.querySelector("[data-chat-composer-overlay]")!;
+  await new Promise<void>((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(overlay);
+  });
   const command = (id: string, ordinal: number, status: "running" | "completed") =>
     pushThreadEvent({
       id: EventId.make(`event-${id}-${status}`),

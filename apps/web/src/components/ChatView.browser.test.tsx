@@ -879,6 +879,10 @@ it("returns focus to the pop-out composer when one of its menus closes", async (
     trigger.click();
   });
   await vi.waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("true"));
+  // The trigger reports expanded before the picker moves focus to its search field.
+  await vi.waitFor(() =>
+    expect(popout.activeElement?.matches("[data-model-picker-content] input")).toBe(true),
+  );
   const PopoutKeyboardEvent = (popoutWindow as typeof window).KeyboardEvent;
   await act(async () => {
     popout.activeElement?.dispatchEvent(

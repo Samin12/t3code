@@ -575,6 +575,7 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "thread.copyReference": msg("Copy Link: Right Panel or Thread"),
   "thread.recent.next": msg("Recent Threads: Next"),
   "thread.recent.previous": msg("Recent Threads: Previous"),
+  "thread.handoff": msg("Thread: Hand Off"),
   "sidebar.toggle": msg("Sidebar: Toggle"),
   "navigation.back": msg("Navigation: Back"),
   "navigation.forward": msg("Navigation: Forward"),
@@ -676,6 +677,11 @@ export function commandLabel(
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
     return resolve(
       msg`Run Script: ${{ name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)) }}`,
+    );
+  }
+  if (raw.startsWith("project.") && raw.endsWith(".newThread")) {
+    return resolve(
+      msg`New Thread in Project: ${{ name: titleCaseCommandSegment(raw.slice("project.".length, -".newThread".length)) }}`,
     );
   }
   return raw.split(".").map(titleCaseCommandSegment).join(": ");

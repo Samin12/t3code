@@ -480,6 +480,7 @@ export type BuildThreadActionItemsThread = Pick<
       | "handoff"
       | "settledOverride"
       | "pinnedAt"
+      | "callName"
     >
   > & {
     updatedAt: string;
@@ -533,7 +534,7 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         kind: "action" as const,
         value: `thread:${thread.environmentId}:${thread.id}`,
         threadRef: { environmentId: thread.environmentId, threadId: thread.id },
-        searchTerms: [thread.title],
+        searchTerms: [thread.title, thread.callName ?? ""],
         // The shell itself keys the subject cache, so a copy would rebuild it every time.
         threadSearch: threadSearchSubject(
           thread,

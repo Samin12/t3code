@@ -383,6 +383,7 @@ export type ThreadSearchShell = Pick<
       | "linkedPullRequest"
       | "branchPullRequest"
       | "issues"
+      | "callName"
     >
   >;
 
@@ -421,6 +422,7 @@ function buildThreadSearchSubject(
   return {
     id: thread.id,
     title: thread.title,
+    callName: thread.callName ?? null,
     branch: thread.branch,
     projectTitle: projectTitle ?? null,
     environmentLabel: environmentLabel ?? null,

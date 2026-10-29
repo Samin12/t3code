@@ -328,6 +328,9 @@ it("marks untouched automated threads and settled/pinned flags in subjects", () 
   expect(subject.untouchedAutomated).toBe(true);
   expect(subject.settled).toBe(true);
   expect(subject.pinned).toBe(true);
+  expect(
+    makeThreadOpenLedger().subject({ ...base, callName: "Mike" }, "App", "Laptop").callName,
+  ).toBe("Mike");
 
   // An empty brand-new thread or a human-authored thread is not marked untouched automated.
   expect(

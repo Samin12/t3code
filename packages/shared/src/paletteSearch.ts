@@ -1982,6 +1982,7 @@ export interface ThreadSearchSubject {
   /** Matched only by the whole query, like references. */
   readonly id?: string;
   readonly title: string;
+  readonly callName?: string | null;
   readonly branch?: string | null;
   readonly projectTitle?: string | null;
   /** Only set with two or more environments; it tells same-named threads apart. */
@@ -2380,6 +2381,7 @@ function threadSearchFields(thread: ThreadSearchSubject): PreparedThreadFields {
   const cached = threadFieldsCache.get(thread);
   if (cached) return cached;
   const fields: WeightedSearchField[] = [{ value: thread.title, weight: 1, midWord: true }];
+  if (thread.callName) fields.push({ value: thread.callName, weight: 1, midWord: true });
   for (const pullRequest of thread.pullRequests ?? []) {
     fields.push({ value: `#${pullRequest.number}`, weight: 1 });
     if (pullRequest.title) fields.push({ value: pullRequest.title, weight: 0.5 });

@@ -1,3 +1,6 @@
+import * as ProjectLibrarian from "../librarian/ProjectLibrarian.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
+import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
 import { assert, it } from "@effect/vitest";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import {
@@ -44,6 +47,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 
 const projectId = ProjectId.make("project:launch-test");
+const otherProjectId = ProjectId.make("project:launch-test-other");
 const modelSelection = {
   instanceId: ProviderInstanceId.make("codex"),
   model: "gpt-5.1-codex",
@@ -59,6 +63,7 @@ const codexAdapter: ProviderAdapter.ProviderAdapter["Service"] = {
 
 interface LaunchFixtureOptions {
   readonly workspaceRoot: string;
+  readonly librarian?: ProjectLibrarian.ProjectLibrarian["Service"]["route"];
   readonly runSetup?: ProjectSetupScriptRunner.ProjectSetupScriptRunner["Service"]["runForThread"];
   readonly taskFolders?: Layer.Layer<TaskFolders.TaskFolders>;
   readonly generateBranchName?: TextGeneration.TextGeneration["Service"]["generateBranchName"];
@@ -83,6 +88,7 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
     deletedAt: null,
   } as const;
 
+  const otherProject = { ...project, id: otherProjectId, title: "Other" } as const;
   const setupCalls: Array<ProjectSetupScriptRunner.ProjectSetupScriptRunnerInput> = [];
   const base = McpToolkitSupport.makeMcpTestBaseLayer({
     prefix: "t3-launch-test-",
@@ -97,7 +103,14 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
       Effect.map(ProjectService.ProjectService, (service) =>
         ProjectService.ProjectService.of({
           ...service,
-          getById: (id) => Effect.succeed(id === projectId ? Option.some(project) : Option.none()),
+          getById: (id) =>
+            Effect.succeed(
+              id === projectId
+                ? Option.some(project)
+                : id === otherProjectId
+                  ? Option.some(otherProject)
+                  : Option.none(),
+            ),
           getByWorkspaceRoot: () => Effect.succeedSome(project),
         }),
       ),
@@ -122,6 +135,20 @@ const makeLaunchFixture = (options: LaunchFixtureOptions) => {
         }),
       ),
     ),
+    Layer.succeed(ProjectLibrarian.ProjectLibrarian, {
+      route:
+        options.librarian ??
+        ((input) =>
+          Effect.succeed({
+            projectId: input.fallbackProjectId,
+            projectTitle: "Project",
+            reason: "Catch-all",
+            createdProject: false,
+            via: "fallback",
+          })),
+      record: () => Effect.void,
+      filingForThread: () => Effect.undefined,
+    }),
     options.taskFolders ??
       layerTaskFoldersWithGit({
         workspaceRoot: options.workspaceRoot,
@@ -1056,4 +1083,112 @@ it.live(
         }).pipe(Effect.provide(layerTaskFolders));
       }),
     ),
+);
+
+it.live("leaves delegated tasks out of the top-level project list", () =>
+  withGitRepo("launch-list-filter-", ({ repo }) => {
+    const fixture = makeLaunchFixture({ workspaceRoot: repo });
+    return Effect.gen(function* () {
+      const launches = yield* ThreadLaunch.ThreadLaunchService;
+      const threads = yield* ThreadManagement.ThreadManagementService;
+      const parent = yield* launches.launch(
+        launchInput({
+          command: "command:list:parent",
+          thread: "thread:list-parent",
+          message: "Hi",
+        }),
+      );
+      const firstRun = (yield* threads.getThreadProjection(parent.threadId)).runs[0]!;
+      yield* threads.dispatch({
+        type: "delegated_task.request",
+        commandId: CommandId.make("command:list:delegate"),
+        parentThreadId: parent.threadId,
+        parentRunId: firstRun.id,
+        parentNodeId: firstRun.rootNodeId!,
+        task: "Subtask",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        completionWake: "always",
+        createdBy: "agent",
+        creationSource: "mcp",
+      });
+      const listed = yield* threads.listProjectThreads({ projectId, includeSubagents: false });
+      assert.deepEqual(
+        listed.map((row) => row.id),
+        [parent.threadId],
+      );
+    }).pipe(Effect.provide(fixture.layer));
+  }),
+);
+
+it.live(
+  "intake files before launching, drops a different project's worktree, and replays routing",
+  () =>
+    withGitRepo("librarian-intake-", ({ repo }) => {
+      let calls = 0;
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        librarian: () =>
+          Effect.sync(() => {
+            calls++;
+            return {
+              projectId: calls === 1 ? otherProjectId : projectId,
+              projectTitle: "Other",
+              reason: "Works on the other repo",
+              createdProject: false,
+              via: "model" as const,
+            };
+          }),
+      });
+      return Effect.gen(function* () {
+        const input = {
+          ...launchInput({
+            command: "librarian-launch",
+            thread: "librarian-thread",
+            message: "Fix the other app",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+          librarian: true,
+        };
+        const first = yield* ThreadMessageIntake.launchThread(input);
+        assert.equal(first.projection.thread.projectId, otherProjectId);
+        assert.equal(first.projection.runs[0]?.workspacePreparation?.type, "root");
+        assert.deepEqual(first.projection.thread.modelSelection, input.modelSelection);
+        assert.equal(first.librarian?.projectTitle, "Other");
+        const replay = yield* ThreadMessageIntake.launchThread(input);
+        assert.equal(replay.projection.thread.projectId, otherProjectId);
+        assert.equal(replay.resumed, true);
+        assert.equal(calls, 1);
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(fixture.layer, DocumentText.layer.pipe(Layer.provide(NodeServices.layer))),
+        ),
+      );
+    }),
+);
+
+it.live("intake keeps the fallback when the librarian defects", () =>
+  withGitRepo("librarian-fallback-", ({ repo }) => {
+    const fixture = makeLaunchFixture({
+      workspaceRoot: repo,
+      librarian: () => Effect.die("unavailable"),
+    });
+    return Effect.gen(function* () {
+      const result = yield* ThreadMessageIntake.launchThread({
+        ...launchInput({
+          command: "librarian-failure",
+          thread: "librarian-fallback",
+          message: "An errand",
+        }),
+        librarian: true,
+      });
+      assert.equal(result.projection.thread.projectId, projectId);
+      assert.equal(result.librarian?.projectId, projectId);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(fixture.layer, DocumentText.layer.pipe(Layer.provide(NodeServices.layer))),
+      ),
+    );
+  }),
 );

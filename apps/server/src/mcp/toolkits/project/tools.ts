@@ -10,6 +10,7 @@ import {
   RunId,
   OrchestrationV2DelegatedFrom,
   OrchestrationV2WorkflowOrigin,
+  OrchestrationV2LibrarianFiling,
   OrchestrationV2RunStatus,
   RuntimeMode,
   ProviderInteractionMode,
@@ -163,14 +164,20 @@ const ThreadLaunchWorkspaceStrategy = Schema.Union([
 const ThreadLaunchTool = Tool.make("t3_thread_launch", {
   ...shared,
   description:
-    "Top-level thread. Task in `message`. Inherits project, model, modes (cannot exceed yours). Outside a thread: `projectId` or `scratch`. Reuse `clientRequestId` to retry or check via `t3_thread_list`. Follow: `t3_thread_read`/`t3_thread_wait`. Cite `link`.",
+    "Top-level thread. Task in `message`. Inherits project, model, modes (cannot exceed yours). Outside a thread: `projectId`, `scratch` or `librarian`. Reuse `clientRequestId` to retry or check via `t3_thread_list`. Follow: `t3_thread_read`/`t3_thread_wait`. Cite `link`.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     projectId: Schema.optional(ProjectId),
+    librarian: Schema.optional(
+      Schema.Boolean.annotate({
+        description:
+          "Let the librarian pick the project from the message; projectId, if given, is the fallback. Outside a thread, omit projectId to use the server fallback or first sidebar project.",
+      }),
+    ),
     scratch: Schema.optional(
       Schema.Boolean.annotate({
         description:
-          "No project: a new Scratch folder. Not with `projectId` or `workspaceStrategy`.",
+          "No project: a new Scratch folder. Not with `projectId`, `workspaceStrategy` or `librarian`.",
       }),
     ),
     reviewPullRequest: Schema.optional(
@@ -214,6 +221,8 @@ const ThreadLaunchTool = Tool.make("t3_thread_launch", {
   }),
   success: Schema.Struct({
     threadId: ThreadId,
+    librarian: Schema.optional(OrchestrationV2LibrarianFiling),
+    callName: Schema.optional(Schema.String),
     link: Schema.optional(Schema.String),
     projectId: ProjectId,
     modelSelection: ModelSelection,

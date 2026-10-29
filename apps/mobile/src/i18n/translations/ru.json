@@ -15639,5 +15639,25 @@
   "35191466396e93e0": ["+", ["percent"], "% сейчас"],
   "eb1790e015a8b351": ["+", ["percent"], "% Сброс через мгновение"],
   "8e371011c030c973": ["+", ["percent"], "% через ", ["duration"]],
-  "69b9a667f6add019": ["Ссылка в ", ["source"]]
+  "69b9a667f6add019": ["Ссылка в ", ["source"]],
+  "1b3b838abab7a9c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to prepare ", ["count"], " decision card"],
+        "other": ["Tried to prepare ", ["count"], " decision cards"]
+      }
+    ]
+  ],
+  "c990c88775c700d1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Prepared ", ["count"], " decision card"],
+        "other": ["Prepared ", ["count"], " decision cards"]
+      }
+    ]
+  ]
 }

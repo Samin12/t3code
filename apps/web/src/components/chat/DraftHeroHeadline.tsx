@@ -12,7 +12,7 @@ import {
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { T, useGT, Var } from "gt-react";
-import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
+import { FolderPlusIcon, LibraryIcon, ListTreeIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
@@ -86,6 +86,9 @@ export function DraftHeroHeadline({
   const gt = useGT();
   const projects = useProjects();
   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+  const librarian = useComposerDraftStore((store) =>
+    draftId ? store.getDraftSession(draftId)?.librarian === true : false,
+  );
   const { environments } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   // A boolean, so typing in a draft does not re-render the hero.
@@ -169,7 +172,9 @@ export function DraftHeroHeadline({
     if (!moveDraftToProject(draftId, project)) {
       const projectRef = scopeProjectRef(project.environmentId, project.id);
       const group = useComposerDraftStore.getState().getDraftSession(draftId)?.group;
-      return group ? openProjectDraft(projectRef, { group }) : openProjectDraft(projectRef);
+      return group
+        ? openProjectDraft(projectRef, { group, librarian: false })
+        : openProjectDraft(projectRef, { librarian: false });
     }
   };
   const startScratch = async (): Promise<boolean> => {
@@ -191,6 +196,7 @@ export function DraftHeroHeadline({
   const projectSelector = shouldShowProjectMenu ? (
     <DraftHeroProjectPicker
       pickableGroups={pickableGroups}
+      librarian={librarian}
       activeProjectRef={activeProjectRef}
       activeProjectKey={activeProjectKey}
       resolvedProjectTitle={resolvedProjectTitle}
@@ -253,7 +259,9 @@ export function DraftHeroHeadline({
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
       {hasResolvedProject && !isScratchDraft ? (
-        <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
+        <DraftHeroProjectHeading
+          projectName={librarian ? "Librarian" : (resolvedProjectTitle ?? gt`Choose a project`)}
+        >
           {projectSelector}
         </DraftHeroProjectHeading>
       ) : (
@@ -286,6 +294,7 @@ export function DraftHeroHeadline({
 
 function DraftHeroProjectPicker({
   pickableGroups,
+  librarian,
   activeProjectRef,
   activeProjectKey,
   resolvedProjectTitle,
@@ -299,6 +308,7 @@ function DraftHeroProjectPicker({
   onOpenAddProject,
 }: {
   readonly pickableGroups: readonly SidebarProjectSnapshot[];
+  readonly librarian: boolean;
   readonly activeProjectRef: ScopedProjectRef | null;
   readonly activeProjectKey: string;
   readonly resolvedProjectTitle: string | null;
@@ -312,9 +322,11 @@ function DraftHeroProjectPicker({
   readonly onOpenAddProject: () => void;
 }) {
   const gt = useGT();
-  const triggerLabel = isScratchDraft
-    ? gt`No project`
-    : (resolvedProjectTitle ?? gt`Choose a project`);
+  const triggerLabel = librarian
+    ? "Librarian"
+    : isScratchDraft
+      ? gt`No project`
+      : (resolvedProjectTitle ?? gt`Choose a project`);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [popupMounted, setPopupMounted] = useState(false);
   const hasPopupContent = pickerOpen || popupMounted;
@@ -366,7 +378,9 @@ function DraftHeroProjectPicker({
       ? gt`Add project`
       : (projectEntryByKey.get(key)?.group.displayName ?? key);
   const selectedKey =
-    activeProjectKey.length > 0 && orderedKeys.includes(activeProjectKey) ? activeProjectKey : null;
+    !librarian && activeProjectKey.length > 0 && orderedKeys.includes(activeProjectKey)
+      ? activeProjectKey
+      : null;
   const initialSelectedIndex =
     hasPopupContent && selectedKey !== null ? orderedKeys.indexOf(selectedKey) : -1;
   const pinShortcutLabel = hasPopupContent
@@ -382,7 +396,7 @@ function DraftHeroProjectPicker({
       return;
     }
     const entry = projectEntryByKey.get(key);
-    if (!entry || key === activeProjectKey) {
+    if (!entry || (key === activeProjectKey && !librarian)) {
       return;
     }
     onSelectProject(readNewThreadProject(entry.targetProject));
@@ -434,11 +448,17 @@ function DraftHeroProjectPicker({
             />
           }
         >
+          {librarian ? <LibraryIcon className="mr-2 inline size-5" /> : null}
           <DraftProjectName value={triggerLabel} singleLine />
         </TooltipTrigger>
-        {resolvedProjectTitle && !isScratchDraft ? (
-          <TooltipPopup side="top" dir={textDirection(resolvedProjectTitle)}>
-            {resolvedProjectTitle}
+        {(librarian || resolvedProjectTitle) && !isScratchDraft ? (
+          <TooltipPopup
+            side="top"
+            dir={
+              librarian || !resolvedProjectTitle ? undefined : textDirection(resolvedProjectTitle)
+            }
+          >
+            {librarian ? gt`The librarian picks the project when you send` : resolvedProjectTitle}
           </TooltipPopup>
         ) : null}
       </Tooltip>

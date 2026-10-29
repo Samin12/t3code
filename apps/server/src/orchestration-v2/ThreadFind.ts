@@ -14,8 +14,6 @@ import {
 import { claudeResumeCompactionAge } from "@t3tools/shared/claudeCompaction";
 import { questionAnswerEntries } from "@t3tools/shared/questionAnswers";
 import { htmlRenderFromToolItem, mcpAppFromToolItem } from "@t3tools/shared/toolOutput";
-import * as Cache from "effect/Cache";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
@@ -28,6 +26,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { JAVASCRIPT_TRIM_WHITESPACE } from "./deferredCommandMessage.ts";
 import { opensWindowsDrivePaths } from "../workspace/hostDrivePath.ts";
+import { makeThreadFindTextCache, TextKey } from "./ThreadFindTextCache.ts";
 import {
   ProjectionStoreReadError,
   ProjectionStoreThreadNotFoundError,
@@ -75,16 +74,6 @@ interface RenderedSnapshot {
       }
     | undefined;
 }
-class TextKey extends Data.Class<{
-  text: string;
-  role: "user" | "assistant" | "plan";
-  streaming: boolean;
-  hasContext: boolean;
-  cwd: string | undefined;
-  skills: NonNullable<OrchestrationV2SearchThreadInput["skills"]>;
-  theme: OrchestrationV2SearchThreadInput["theme"];
-}> {}
-
 function textKey(
   item: OrchestrationV2TurnItem,
   cwd: string | undefined,
@@ -376,20 +365,20 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
           });
     });
   });
-  const parse = (key: TextKey) =>
-    Effect.zipWith(windowsDrivePaths, loadThreadFindText, (drivePaths, threadFindText) =>
-      parseText(threadFindText, key, drivePaths, homeDirectory),
-    );
-  const makeTextCache = (capacity: number) => Cache.make({ capacity, lookup: parse });
+
   // Text keys are message content, so entries never go stale. Cache TTL only expires on access
   // and would keep the last searched threads forever. Each search borrows this for its whole
   // stream, and all of it is dropped once Find is idle.
   const findCaches = yield* RcRef.make({
     acquire: Effect.all({
-      // Scans visit every message; a cache smaller than the thread churns without hits.
-      text: makeTextCache(8192),
-      // Bounded separately because each entry can hold a large body; typing reuses the parse.
-      largeText: makeTextCache(LARGE_TEXT_CAPACITY),
+      // Bounded by retained bytes, so one huge thread cannot pin unbounded parsed text.
+      text: Effect.gen(function* () {
+        const drivePaths = yield* windowsDrivePaths;
+        const threadFindText = yield* loadThreadFindText;
+        return yield* makeThreadFindTextCache((key) =>
+          parseText(threadFindText, key, drivePaths, homeDirectory),
+        );
+      }),
       scans: Effect.sync((): CompletedScans => new Map()),
       rendered: Effect.sync((): RenderedSnapshot => ({ current: undefined })),
     }),
@@ -533,7 +522,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
   const searchThreadStream = (input: OrchestrationV2SearchThreadInput) =>
     Stream.unwrap(
       Effect.gen(function* () {
-        const { scans, rendered: renderedSnapshot, ...textCache } = yield* RcRef.get(findCaches);
+        const { scans, rendered: renderedSnapshot, text: textCache } = yield* RcRef.get(findCaches);
         // Release SQLite before decoding and parsing. Both frames describe one snapshot.
         const data = yield* snapshot(input, scans, renderedSnapshot);
         if (data.result) return Stream.succeed(data.result);
@@ -599,19 +588,16 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
               !(row.type === "user_message" && foldedAnswerRunIds.get(row.entryId) === row.runId),
           );
         const documents = new Map<number, FindDocument & RenderedDocument>();
-        // Large bodies this scan resolved; the first LARGE_TEXT_CAPACITY are the ones it holds in
-        // the LRU. Caching more would evict one the next keystroke's scan needs first, so every
-        // lookup would miss; the rest are parsed once per scan instead.
+        // Only admit the first 32 distinct large replies so later misses don't evict the
+        // parses the next keystroke needs first. Reuse even uncached replies within this scan.
         const largeSeen = MutableHashMap.empty<TextKey, readonly string[]>();
         const largeSegments = Effect.fnUntraced(function* (key: TextKey) {
           const seen = MutableHashMap.get(largeSeen, key);
           if (Option.isSome(seen)) return seen.value;
-          const held = yield* Cache.getOption(textCache.largeText, key);
-          const segments = Option.isSome(held)
-            ? held.value
-            : MutableHashMap.size(largeSeen) >= LARGE_TEXT_CAPACITY
-              ? yield* parse(key)
-              : yield* Cache.get(textCache.largeText, key);
+          const segments = yield* textCache.get(
+            key,
+            MutableHashMap.size(largeSeen) < LARGE_TEXT_CAPACITY,
+          );
           MutableHashMap.set(largeSeen, key, segments);
           return segments;
         });
@@ -633,7 +619,7 @@ export const makeThreadFind = Effect.fn("makeThreadFind")(function* (
               embeddedResultRunIds.has(decoded.item.runId)
                 ? []
                 : key.text.length <= 32_768
-                  ? yield* Cache.get(textCache.text, key)
+                  ? yield* textCache.get(key)
                   : yield* largeSegments(key);
             rendered = { ...documentFor(decoded, 0), segments, sourceLength: key.text.length };
           }

@@ -16,6 +16,7 @@ import {
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
+import { pickThreadCallName } from "@t3tools/shared/threadCallNames";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -45,6 +46,7 @@ const claudeInstanceId = ProviderInstanceId.make("claude");
 const supervisedThreadId = ThreadId.make("thread:supervised");
 const planThreadId = ThreadId.make("thread:plan");
 const fullAccessThreadId = ThreadId.make("thread:full-access");
+const fullAccessCallName = pickThreadCallName(fullAccessThreadId, []);
 const endedThreadId = ThreadId.make("thread:ended");
 const backgroundThreadId = ThreadId.make("thread:background");
 const oldProviderThreadId = ThreadId.make("thread:old-provider-background");
@@ -426,6 +428,13 @@ it.layer(probeServer())("local tool access", (it) => {
 
     ["writes", readOnlyClient, {}, "capability_denied"],
     ["writes_threads", readOnlyClient, { threadId: supervisedThreadId }, "capability_denied"],
+    [
+      "writes_threads",
+      supervised,
+      { threadId: fullAccessCallName.toLowerCase() },
+      "runtime_mode_escalation_denied",
+    ],
+    ["writes_threads", fullAccessClient, { threadId: fullAccessCallName }, "ran"],
     ["starts_threads", readOnlyClient, {}, "capability_denied"],
     ["writes_environment", readOnlyClient, {}, "capability_denied"],
 
@@ -473,7 +482,7 @@ it.layer(probeServer())("local tool access", (it) => {
       { threadId: fullAccessThreadId },
       "runtime_mode_escalation_denied",
     ],
-    ["writes_threads", supervised, { threadId: "thread:missing" }, "ran"],
+    ["writes_threads", supervised, { threadId: "thread:missing" }, "thread_not_found"],
 
     ["starts_threads", supervised, {}, "approval-required/default"],
     [

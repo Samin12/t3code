@@ -64,6 +64,7 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
   AppWindowIcon,
   ArrowLeftIcon,
+  ArrowRightLeftIcon,
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
@@ -107,6 +108,7 @@ import {
 } from "react";
 import type { LegendListRef } from "@legendapp/list/react";
 import { useAtomValue } from "@effect/atom-react";
+import { requestProviderHandoff } from "../providerHandoffBus";
 
 import { type DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
@@ -743,7 +745,9 @@ function OpenCommandPaletteDialog(props: {
       addProjectDraftId === null
         ? undefined
         : useComposerDraftStore.getState().getDraftSession(addProjectDraftId)?.group;
-    return group ? handleNewThread(projectRef, { group }) : handleNewThread(projectRef);
+    return group
+      ? handleNewThread(projectRef, { group, librarian: false })
+      : handleNewThread(projectRef, { librarian: false });
   };
   const openSyncedProject = async (
     projectRef: ScopedProjectRef,
@@ -1107,7 +1111,7 @@ function OpenCommandPaletteDialog(props: {
       return;
     }
 
-    await handleNewThread(scopeProjectRef(project.environmentId, project.id));
+    await handleNewThread(scopeProjectRef(project.environmentId, project.id), { librarian: false });
   };
 
   // Pinning from a row keeps rows in place while the palette is open.
@@ -1143,7 +1147,9 @@ function OpenCommandPaletteDialog(props: {
         locationByEnvironmentId: projectEnvironmentLocationById,
         pin: projectPin,
         runProject: async (project) => {
-          await handleNewThread(scopeProjectRef(project.environmentId, project.id));
+          await handleNewThread(scopeProjectRef(project.environmentId, project.id), {
+            librarian: false,
+          });
         },
       });
       if (scratchTargetEnvironmentId === null) return projectItems;
@@ -1743,6 +1749,18 @@ function OpenCommandPaletteDialog(props: {
 
   if (portForwardItem) actionItems.push(portForwardItem);
 
+  if (activeThread) {
+    const threadRef = scopeThreadRef(activeThread.environmentId, activeThread.id);
+    actionItems.push({
+      kind: "action",
+      value: "action:handoff-thread",
+      searchTerms: ["hand off", "handoff", "switch model", "switch provider", "switch account"],
+      title: gt`Hand off to another model`,
+      icon: <ArrowRightLeftIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "thread.handoff",
+      run: async () => requestProviderHandoff({ threadRef }),
+    });
+  }
   const promptLinkTarget = paletteRouteTarget
     ? paletteRouteTarget.kind === "server"
       ? paletteRouteTarget.threadRef
@@ -3279,6 +3297,16 @@ function OpenCommandPaletteDialog(props: {
           title: gt`Thread search is unavailable on this server.`,
           description: gt`Update the server to enable it.`,
         });
+      return;
+    }
+    if (command === "thread.handoff") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!activeThread) return;
+      setOpen(false);
+      requestProviderHandoff({
+        threadRef: scopeThreadRef(activeThread.environmentId, activeThread.id),
+      });
       return;
     }
 

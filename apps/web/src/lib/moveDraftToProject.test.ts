@@ -58,6 +58,16 @@ describe("moveDraftToProject", () => {
     expect(store.getComposerDraft(draftId)?.prompt).toBe("Plan the next project");
   });
 
+  it("files a librarian draft in the picked project", () => {
+    const store = useComposerDraftStore.getState();
+    store.setProjectDraftThreadId(currentRef, draftId, { librarian: true });
+    store.setPrompt(draftId, "Plan the next project");
+
+    expect(moveDraftToProject(draftId, added)).toBe(true);
+
+    expect(store.getDraftSession(draftId)?.librarian).toBe(false);
+  });
+
   it("leaves an empty draft in its project", () => {
     expect(moveDraftToProject(draftId, added)).toBe(false);
 

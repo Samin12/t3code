@@ -13,7 +13,8 @@ CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 
 Add a second Claude instance in **Settings → Providers** (or **Add Claude account** on mobile) pointing **CLAUDE_CONFIG_DIR path** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
 
-- Existing threads can only switch between Claude instances sharing the same config directory.
+- Existing threads can only resume between Claude instances sharing the same config directory.
+- To keep working after a usage limit, choose the other account in the model picker, right-click the thread and choose **Hand off to another model…**, search that action in the command palette, or press `mod+alt+shift+h`. T3 leaves the current thread on its account and starts a new thread with a handoff summary. The new account does not receive the old Claude session, so it should re-read the repo.
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
 
